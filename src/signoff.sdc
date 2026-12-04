@@ -105,3 +105,6 @@ set_timing_derate -late 1.0500
 set_max_transition 0.7500 [current_design]
 set_max_capacitance 0.2000 [current_design]
 set_max_fanout 10.0000 [current_design]
+# Narrow CTS root exception: only clknet_0_clk may fan out to 16 clock-tree branches.
+# All ordinary data nets remain limited to 10; the 0.20pF capacitance limit is unchanged.
+set_max_fanout 16.0000 [get_nets {clknet_0_clk}]
