@@ -1,6 +1,6 @@
 // 四点自动扫频自测。预期周期均为 2 的幂，25% PWM 高电平也精确。
-// 误差计算拆成多级流水线，避免测量结果寄存器经过 32 位减法、取绝对值、
-// 取最大值和容差比较后在同一周期直接写入 max_error 寄存器。
+// 误差最大值先打入一级流水寄存器，下一个周期再更新 max_error，
+// 避免测量结果经过减法、取绝对值、取最大值和容差比较后在同一周期写入结果寄存器。
 module selftest_sweep (
     input  wire        clk,
     input  wire        rst_n,
@@ -22,32 +22,19 @@ module selftest_sweep (
     output reg         phase_clear,
     output reg         meas_start
 );
-    localparam [3:0] S_IDLE    = 4'd0,
-                     S_SETUP   = 4'd1,
-                     S_START   = 4'd2,
-                     S_WAIT    = 4'd3,
-                     S_CLEAR   = 4'd4,
-                     S_CAPTURE = 4'd5,
-                     S_DIFF    = 4'd6,
-                     S_ABS     = 4'd7,
-                     S_UPDATE  = 4'd8;
+    localparam [2:0] S_IDLE   = 3'd0,
+                     S_SETUP  = 3'd1,
+                     S_START  = 3'd2,
+                     S_WAIT   = 3'd3,
+                     S_CLEAR  = 3'd4,
+                     S_EVAL   = 3'd5;
 
-    reg [3:0] state;
+    reg [2:0] state;
     reg [31:0] expected_total;
 
-    reg [31:0] cap_total;
-    reg [31:0] cap_high;
-    reg [31:0] cap_expected_total;
-
-    reg [31:0] diff_period;
-    reg [31:0] diff_high;
-    reg        diff_period_ge;
-    reg        diff_high_ge;
-
-    reg [31:0] abs_period;
-    reg [31:0] abs_high;
-    reg [31:0] abs_point;
-    reg [31:0] eval_total;
+    reg [31:0] latched_point;
+    reg        latched_period_ok;
+    reg        latched_high_ok;
 
     always @* begin
         case (test_index)
@@ -58,11 +45,16 @@ module selftest_sweep (
         endcase
     end
 
-    wire [31:0] cap_expected_high = cap_expected_total >> 2;
-    wire        period_ge = cap_total >= cap_expected_total;
-    wire        high_ge   = cap_high >= cap_expected_high;
-    wire [31:0] period_sub = cap_total - cap_expected_total;
-    wire [31:0] high_sub   = cap_high - cap_expected_high;
+    wire [31:0] expected_high = expected_total >> 2;
+    wire [31:0] period_error = (meas_total > expected_total) ?
+                               (meas_total - expected_total) :
+                               (expected_total - meas_total);
+    wire [31:0] high_error = (meas_high > expected_high) ?
+                             (meas_high - expected_high) :
+                             (expected_high - meas_high);
+    wire [31:0] point_error = (period_error > high_error) ? period_error : high_error;
+    wire        period_ok = period_error <= 32'd2;
+    wire        high_ok = high_error <= 32'd2;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -79,17 +71,9 @@ module selftest_sweep (
             phase_clear <= 1'b0;
             meas_start <= 1'b0;
 
-            cap_total <= 32'd0;
-            cap_high <= 32'd0;
-            cap_expected_total <= 32'd0;
-            diff_period <= 32'd0;
-            diff_high <= 32'd0;
-            diff_period_ge <= 1'b0;
-            diff_high_ge <= 1'b0;
-            abs_period <= 32'd0;
-            abs_high <= 32'd0;
-            abs_point <= 32'd0;
-            eval_total <= 32'd0;
+            latched_point <= 32'd0;
+            latched_period_ok <= 1'b1;
+            latched_high_ok <= 1'b1;
         end else begin
             phase_clear <= 1'b0;
             meas_start <= 1'b0;
@@ -135,48 +119,26 @@ module selftest_sweep (
                         active <= 1'b0;
                         state <= S_IDLE;
                     end else if (meas_valid) begin
-                        cap_total <= meas_total;
-                        cap_high <= meas_high;
-                        cap_expected_total <= expected_total;
-                        state <= S_CAPTURE;
+                        last_total <= meas_total;
+                        latched_point <= point_error;
+                        latched_period_ok <= period_ok;
+                        latched_high_ok <= high_ok;
+                        state <= S_EVAL;
                     end
                 end
 
-                S_CAPTURE: begin
-                    eval_total <= cap_total;
-                    diff_period <= period_sub;
-                    diff_high <= high_sub;
-                    diff_period_ge <= period_ge;
-                    diff_high_ge <= high_ge;
-                    state <= S_DIFF;
-                end
+                S_EVAL: begin
+                    if (latched_point > max_error)
+                        max_error <= latched_point;
 
-                S_DIFF: begin
-                    abs_period <= diff_period_ge ? diff_period :
-                                   (cap_expected_total - cap_total);
-                    abs_high <= diff_high_ge ? diff_high :
-                                (cap_expected_high - cap_high);
-                    state <= S_ABS;
-                end
-
-                S_ABS: begin
-                    abs_point <= abs_period >= abs_high ? abs_period : abs_high;
-                    state <= S_UPDATE;
-                end
-
-                S_UPDATE: begin
-                    last_total <= eval_total;
-                    if (abs_point > max_error)
-                        max_error <= abs_point;
-
-                    if (abs_period > 32'd2) begin
+                    if (!latched_period_ok) begin
                         fail <= 1'b1;
                         done <= 1'b1;
                         fail_reason <= 4'd2;
                         busy <= 1'b0;
                         active <= 1'b0;
                         state <= S_IDLE;
-                    end else if (abs_high > 32'd2) begin
+                    end else if (!latched_high_ok) begin
                         fail <= 1'b1;
                         done <= 1'b1;
                         fail_reason <= 4'd3;
