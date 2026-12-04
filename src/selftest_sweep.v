@@ -1,6 +1,7 @@
 // 四点自动扫频自测。预期周期均为 2 的幂，25% PWM 高电平也精确。
-// 误差最大值先打入一级流水寄存器，下一个周期再更新 max_error，
-// 避免测量结果经过减法、取绝对值、取最大值和容差比较后在同一周期写入结果寄存器。
+// 薄流水切断长组合链：WAIT 只快照原始测量结果，EVAL 计算误差并锁存，
+// COMP 再更新最大值和 pass/fail，避免测量值经过减法、取绝对值、取最大值和
+// 容差比较后在同一周期写入结果寄存器。
 module selftest_sweep (
     input  wire        clk,
     input  wire        rst_n,
@@ -27,10 +28,12 @@ module selftest_sweep (
                      S_START  = 3'd2,
                      S_WAIT   = 3'd3,
                      S_CLEAR  = 3'd4,
-                     S_EVAL   = 3'd5;
+                     S_EVAL   = 3'd5,
+                     S_COMP   = 3'd6;
 
     reg [2:0] state;
     reg [31:0] expected_total;
+    reg [31:0] snapshot_high;
 
     reg [31:0] latched_point;
     reg        latched_period_ok;
@@ -38,20 +41,20 @@ module selftest_sweep (
 
     always @* begin
         case (test_index)
-            4'd0: begin ftw = 32'h01000000; expected_total = 32'd256; end
-            4'd1: begin ftw = 32'h00100000; expected_total = 32'd4096; end
-            4'd2: begin ftw = 32'h00010000; expected_total = 32'd65536; end
-            default: begin ftw = 32'h00004000; expected_total = 32'd262144; end
+            4'd0: ftw = 32'h01000000;
+            4'd1: ftw = 32'h00100000;
+            4'd2: ftw = 32'h00010000;
+            default: ftw = 32'h00004000;
         endcase
     end
 
     wire [31:0] expected_high = expected_total >> 2;
-    wire [31:0] period_error = (meas_total > expected_total) ?
-                               (meas_total - expected_total) :
-                               (expected_total - meas_total);
-    wire [31:0] high_error = (meas_high > expected_high) ?
-                             (meas_high - expected_high) :
-                             (expected_high - meas_high);
+    wire [31:0] period_error = (last_total > expected_total) ?
+                               (last_total - expected_total) :
+                               (expected_total - last_total);
+    wire [31:0] high_error = (snapshot_high > expected_high) ?
+                             (snapshot_high - expected_high) :
+                             (expected_high - snapshot_high);
     wire [31:0] point_error = (period_error > high_error) ? period_error : high_error;
     wire        period_ok = period_error <= 32'd2;
     wire        high_ok = high_error <= 32'd2;
@@ -71,6 +74,8 @@ module selftest_sweep (
             phase_clear <= 1'b0;
             meas_start <= 1'b0;
 
+            expected_total <= 32'd256;
+            snapshot_high <= 32'd0;
             latched_point <= 32'd0;
             latched_period_ok <= 1'b1;
             latched_high_ok <= 1'b1;
@@ -96,6 +101,12 @@ module selftest_sweep (
                 end
 
                 S_SETUP: begin
+                    case (test_index)
+                        4'd0: expected_total <= 32'd256;
+                        4'd1: expected_total <= 32'd4096;
+                        4'd2: expected_total <= 32'd65536;
+                        default: expected_total <= 32'd262144;
+                    endcase
                     phase_clear <= 1'b1;
                     state <= S_START;
                 end
@@ -120,14 +131,19 @@ module selftest_sweep (
                         state <= S_IDLE;
                     end else if (meas_valid) begin
                         last_total <= meas_total;
-                        latched_point <= point_error;
-                        latched_period_ok <= period_ok;
-                        latched_high_ok <= high_ok;
+                        snapshot_high <= meas_high;
                         state <= S_EVAL;
                     end
                 end
 
                 S_EVAL: begin
+                    latched_point <= point_error;
+                    latched_period_ok <= period_ok;
+                    latched_high_ok <= high_ok;
+                    state <= S_COMP;
+                end
+
+                S_COMP: begin
                     if (latched_point > max_error)
                         max_error <= latched_point;
 
