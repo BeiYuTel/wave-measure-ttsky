@@ -1,6 +1,6 @@
 // 四点自动扫频自测。预期周期均为 2 的幂，25% PWM 高电平也精确。
 // 薄流水切断长组合链：WAIT 快照原始结果，EVAL 只锁存周期误差，
-// COMP 再结合高电平误差选择最大误差，UPDATE 更新最大值和 pass/fail。
+// COMP 只锁存高电平误差，UPDATE 再比较两者最大值并更新 pass/fail。
 module selftest_sweep (
     input  wire        clk,
     input  wire        rst_n,
@@ -56,8 +56,8 @@ module selftest_sweep (
     wire [31:0] high_error = (snapshot_high > expected_high) ?
                              (snapshot_high - expected_high) :
                              (expected_high - snapshot_high);
-    wire [31:0] point_error = (latched_period_error > high_error) ?
-                              latched_period_error : high_error;
+    wire [31:0] point_error = (latched_period_error > latched_point) ?
+                              latched_period_error : latched_point;
     wire        period_ok = period_error <= 32'd2;
     wire        high_ok = high_error <= 32'd2;
 
@@ -146,7 +146,7 @@ module selftest_sweep (
                 end
 
                 S_COMP: begin
-                    latched_point <= point_error;
+                    latched_point <= high_error;
                     latched_high_ok <= high_ok;
                     state <= S_UPDATE;
                 end
