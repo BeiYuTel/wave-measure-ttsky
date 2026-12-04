@@ -1,56 +1,48 @@
-# Tiny Tapeout project information
-project:
-  title:        ""      # Project title
-  author:       ""      # Your name
-  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  ""      # One line description of what your project does
-  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
-
-  # How many tiles your design occupies? A single tile is about 167x108 uM.
-  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2
-
-  # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_example"
-
-  # List your project's source files here.
-  # Source files must be in ./src and you must list each source file separately, one per line.
-  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
-  source_files:
-    - "project.v"
-
-# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
-# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
-pinout:
-  # Inputs
-  ui[0]: ""
-  ui[1]: ""
-  ui[2]: ""
-  ui[3]: ""
-  ui[4]: ""
-  ui[5]: ""
-  ui[6]: ""
-  ui[7]: ""
-
-  # Outputs
-  uo[0]: ""
-  uo[1]: ""
-  uo[2]: ""
-  uo[3]: ""
-  uo[4]: ""
-  uo[5]: ""
-  uo[6]: ""
-  uo[7]: ""
-
-  # Bidirectional pins
-  uio[0]: ""
-  uio[1]: ""
-  uio[2]: ""
-  uio[3]: ""
-  uio[4]: ""
-  uio[5]: ""
-  uio[6]: ""
-  uio[7]: ""
-
-# Do not change!
+---
 yaml_version: 6
+project:
+  title: "Programmable Waveform Generator and Timestamp Measurement"
+  author: "Liu Zhenxiong"
+  discord: ""
+  description: "A 32-bit phase-accumulator square/PWM waveform generator with edge-timestamp measurement, UART registers, internal/external loopback, and a four-point self-test sweep. It reports raw timing counts and relative self-test errors; it is not an analog DDS or an absolute-frequency calibrator."
+  language: "Verilog"
+  clock_hz: 50000000
+  # SKY130 HD synthesis area is 36359.872 um^2. Start with 2x2; final PnR decides closure.
+  tiles: "2x2"
+  top_module: "tt_um_wave_measure"
+  source_files:
+    - "tt_um_wave_measure.v"
+    - "wave_nco.v"
+    - "measure_timestamp.v"
+    - "uart_rx.v"
+    - "uart_tx.v"
+    - "uart_reg_bridge.v"
+    - "selftest_sweep.v"
+
+pinout:
+  ui[0]: "MEAS_IN: external timing measurement input"
+  ui[1]: "Measurement source: 0=internal waveform loopback, 1=external MEAS_IN"
+  ui[2]: "Unused, tie low"
+  ui[3]: "Unused, tie low"
+  ui[4]: "Unused, tie low"
+  ui[5]: "Unused, tie low"
+  ui[6]: "Unused, tie low"
+  ui[7]: "Unused, tie low"
+
+  uo[0]: "WAVE_OUT: square wave or PWM output"
+  uo[1]: "MEAS_VALID"
+  uo[2]: "SELF_BUSY"
+  uo[3]: "SELF_PASS"
+  uo[4]: "SELF_FAIL"
+  uo[5]: "Heartbeat"
+  uo[6]: "Measurement or self-test completion level"
+  uo[7]: "Unused, driven low"
+
+  uio[0]: "UART_RX, 115200 8N1"
+  uio[1]: "UART_TX, 115200 8N1"
+  uio[2]: "Unused"
+  uio[3]: "Unused"
+  uio[4]: "Unused"
+  uio[5]: "Unused"
+  uio[6]: "Unused"
+  uio[7]: "Unused"
