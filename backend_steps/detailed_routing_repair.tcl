@@ -1,0 +1,81 @@
+set script_dir [file dirname [info script]]
+source "$::env(SCRIPTS_DIR)/openroad/common/io.tcl"
+source "$::env(SCRIPTS_DIR)/openroad/common/resizer.tcl"
+source "$script_dir/drt_common.tcl"
+read_current_odb
+
+# Replay antenna diodes captured from the first detailed route.
+set ::DRV_DIODES [list]
+source "$::env(DRV_DIODE_TCL)"
+set block [ord::get_db_block]
+foreach spec $::DRV_DIODES {
+    set name [dict get $spec name]
+    set master [dict get $spec master]
+    set x [dict get $spec x]
+    set y [dict get $spec y]
+    set orient [dict get $spec orient]
+    set status [dict get $spec status]
+    set net_name [dict get $spec net]
+    set diode_master ""
+    foreach lib [[ord::get_db] getLibs] {
+        set candidate [$lib findMaster $master]
+        if {$candidate ne "" && $candidate ne "NULL"} {
+            set diode_master $candidate
+            break
+        }
+    }
+    if {$diode_master eq "" || $diode_master eq "NULL"} {
+        error "Diode master $master not found"
+    }
+    set inst [odb::dbInst_create $block $diode_master $name]
+    $inst setLocation $x $y
+    $inst setOrient $orient
+    $inst setPlacementStatus $status
+    set net [$block findNet $net_name]
+    if {$net eq "" || $net eq "NULL"} {
+        error "Antenna net $net_name not found in clean post-GRT database"
+    }
+    odb::dbITerm_connect [$inst findITerm DIODE] $net
+    puts "REPLAYED_ANTENNA=$name/$master/$net_name"
+}
+
+set_propagated_clock [all_clocks]
+set_dont_touch_objects
+source "$::env(SCRIPTS_DIR)/openroad/common/set_rc.tcl"
+source "$::env(SCRIPTS_DIR)/openroad/common/set_routing_layers.tcl"
+source "$::env(SCRIPTS_DIR)/openroad/common/set_layer_adjustments.tcl"
+set_macro_extension $::env(GRT_MACRO_EXTENSION)
+global_route -congestion_iterations 50 -verbose -allow_congestion
+global_route -start_incremental
+read_spef "$::env(DRV_FIRST_SPEF)"
+est::set_parasitics_src detailed_routing
+repair_design -verbose -max_wire_length 0 -slew_margin 20 -cap_margin 20
+
+# repair_design skips clock nets; split the root and then repair its child nets.
+set clk_root [get_nets clknet_0_clk]
+if {[llength $clk_root] != 1} {
+    error "Expected exactly one clknet_0_clk net"
+}
+rsz::repair_net_cmd $clk_root 0 20 20
+source "$::env(SCRIPTS_DIR)/openroad/common/dpl.tcl"
+unset_dont_touch_objects
+global_route -end_incremental -congestion_iterations 50 -verbose -allow_congestion
+
+estimate_parasitics -global_routing
+global_route -start_incremental
+set root_loads [get_pins -of_objects [get_nets clknet_0_clk] -filter "direction == input"]
+foreach load_pin $root_loads {
+    set load_cell [get_cells -of_objects $load_pin]
+    set load_output [get_pins -of_objects $load_cell -filter "direction == output"]
+    set child_net [get_nets -of_objects $load_output]
+    puts "CLOCK_CHILD_REPAIR=[get_full_name $child_net]"
+    rsz::repair_net_cmd $child_net 0 20 20
+}
+source "$::env(SCRIPTS_DIR)/openroad/common/dpl.tcl"
+unset_dont_touch_objects
+global_route -end_incremental -congestion_iterations 50 -verbose -allow_congestion
+write_guide "$::env(STEP_DIR)/after_grt.guide"
+
+setup_drt
+run_drt_pass final_route
+write_views
