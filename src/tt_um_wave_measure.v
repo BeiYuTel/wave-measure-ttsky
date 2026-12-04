@@ -153,20 +153,12 @@ module tt_um_wave_measure #(
         endcase
     end
 
-    reg [23:0] heartbeat_count;
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n)
-            heartbeat_count <= 24'd0;
-        else
-            heartbeat_count <= heartbeat_count + 24'd1;
-    end
-
     assign uo_out[0] = wave;
     assign uo_out[1] = meas_valid;
     assign uo_out[2] = self_busy;
     assign uo_out[3] = self_pass;
     assign uo_out[4] = self_fail;
-    assign uo_out[5] = heartbeat_count[23];
+    assign uo_out[5] = 1'b0;
     assign uo_out[6] = meas_valid | self_done;
     assign uo_out[7] = 1'b0;
 

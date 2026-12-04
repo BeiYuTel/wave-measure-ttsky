@@ -1,7 +1,6 @@
 // 四点自动扫频自测。预期周期均为 2 的幂，25% PWM 高电平也精确。
-// 薄流水切断长组合链：WAIT 只快照原始测量结果，EVAL 计算误差并锁存，
-// COMP 再更新最大值和 pass/fail，避免测量值经过减法、取绝对值、取最大值和
-// 容差比较后在同一周期写入结果寄存器。
+// 薄流水切断长组合链：WAIT 快照原始结果，EVAL 只锁存周期误差，
+// COMP 再结合高电平误差选择最大误差，UPDATE 更新最大值和 pass/fail。
 module selftest_sweep (
     input  wire        clk,
     input  wire        rst_n,
@@ -29,11 +28,13 @@ module selftest_sweep (
                      S_WAIT   = 3'd3,
                      S_CLEAR  = 3'd4,
                      S_EVAL   = 3'd5,
-                     S_COMP   = 3'd6;
+                     S_COMP   = 3'd6,
+                     S_UPDATE = 3'd7;
 
     reg [2:0] state;
     reg [31:0] expected_total;
     reg [31:0] snapshot_high;
+    reg [31:0] latched_period_error;
 
     reg [31:0] latched_point;
     reg        latched_period_ok;
@@ -55,7 +56,8 @@ module selftest_sweep (
     wire [31:0] high_error = (snapshot_high > expected_high) ?
                              (snapshot_high - expected_high) :
                              (expected_high - snapshot_high);
-    wire [31:0] point_error = (period_error > high_error) ? period_error : high_error;
+    wire [31:0] point_error = (latched_period_error > high_error) ?
+                              latched_period_error : high_error;
     wire        period_ok = period_error <= 32'd2;
     wire        high_ok = high_error <= 32'd2;
 
@@ -76,6 +78,7 @@ module selftest_sweep (
 
             expected_total <= 32'd256;
             snapshot_high <= 32'd0;
+            latched_period_error <= 32'd0;
             latched_point <= 32'd0;
             latched_period_ok <= 1'b1;
             latched_high_ok <= 1'b1;
@@ -137,13 +140,18 @@ module selftest_sweep (
                 end
 
                 S_EVAL: begin
-                    latched_point <= point_error;
+                    latched_period_error <= period_error;
                     latched_period_ok <= period_ok;
-                    latched_high_ok <= high_ok;
                     state <= S_COMP;
                 end
 
                 S_COMP: begin
+                    latched_point <= point_error;
+                    latched_high_ok <= high_ok;
+                    state <= S_UPDATE;
+                end
+
+                S_UPDATE: begin
                     if (latched_point > max_error)
                         max_error <= latched_point;
 
