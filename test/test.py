@@ -168,10 +168,8 @@ async def test_timeout_error(dut):
     await uart.write(0x00, 0x00)
     await uart.write(0x10, 0x00)  # 10 ms 窗口
     await uart.write(0x00, 0x02)
-    for _ in range(100000):
-        await ClockCycles(dut.clk, 10)
-        if int(dut.user_project.meas_busy.value) == 0:
-            break
+    # 10 ms 超时窗口在 50 MHz 下为 500k 周期；门级网表不保证保留内部层次信号。
+    await ClockCycles(dut.clk, 600_000)
     status = await uart.read(0x04)
     dut._log.info(f"无输入沿超时: STATUS={status:08x}")
     assert ((status >> 4) & 7) == 2
@@ -184,11 +182,12 @@ async def test_selftest_sweep(dut):
     await reset(dut)
     uart = Uart(dut)
     await uart.write(0x00, 0x04)
-    for _ in range(10000):
-        await ClockCycles(dut.clk, 100)
-        if int(dut.user_project.self_busy.value) == 0:
+    status = 0
+    for _ in range(50):
+        status = await uart.read(0x04)
+        if not ((status >> 8) & 1):
             break
-    status = await uart.read(0x04)
+        await ClockCycles(dut.clk, 1000)
     meta = await uart.read(0x24)
     max_error = await uart.read(0x28)
     last_total = await uart.read(0x2C)
