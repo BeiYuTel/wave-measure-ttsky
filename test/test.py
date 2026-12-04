@@ -4,7 +4,8 @@ from cocotb.triggers import ClockCycles, RisingEdge
 
 from model import request_frame, parse_response
 
-CLKS_PER_BIT = 9  # FREF_HZ=1_000_000，四舍五入到 115200 波特
+CLKS_PER_BIT = 434  # 50 MHz / 115200，四舍五入
+HALF_BIT = CLKS_PER_BIT // 2
 
 
 class Uart:
@@ -31,7 +32,7 @@ class Uart:
             await RisingEdge(dut.clk)
             started = (int(dut.uio_out.value) & 0x02) == 0
         assert started, "等待 UART 响应起始位超时"
-        await ClockCycles(dut.clk, 4)
+        await ClockCycles(dut.clk, HALF_BIT)
         value = 0
         for i in range(8):
             await ClockCycles(dut.clk, CLKS_PER_BIT)
@@ -90,7 +91,7 @@ async def measure(uart, average_sel=0, window_sel=1):
 
 @cocotb.test()
 async def test_uart_registers(dut):
-    cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
     await uart.write(0x08, 0x00123456)
@@ -104,7 +105,7 @@ async def test_uart_registers(dut):
 
 @cocotb.test()
 async def test_square_measurement(dut):
-    cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
     await start_wave(uart, 0x01000000, 0x8000, False)
@@ -117,7 +118,7 @@ async def test_square_measurement(dut):
 
 @cocotb.test()
 async def test_pwm_multi_period(dut):
-    cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
     await start_wave(uart, 0x01000000, 0x4000, True)
@@ -140,7 +141,7 @@ async def external_square(dut):
 
 @cocotb.test()
 async def test_external_loopback(dut):
-    cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
     dut.ui_in[1].value = 1
@@ -161,13 +162,13 @@ async def test_external_loopback(dut):
 
 @cocotb.test()
 async def test_timeout_error(dut):
-    cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
     await uart.write(0x00, 0x00)
     await uart.write(0x10, 0x00)  # 10 ms 窗口
     await uart.write(0x00, 0x02)
-    for _ in range(2000):
+    for _ in range(100000):
         await ClockCycles(dut.clk, 10)
         if int(dut.user_project.meas_busy.value) == 0:
             break
@@ -179,7 +180,7 @@ async def test_timeout_error(dut):
 
 @cocotb.test()
 async def test_selftest_sweep(dut):
-    cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
     await uart.write(0x00, 0x04)

@@ -14,8 +14,8 @@ module tb();
     wire VGND = 1'b0;
 `endif
 
-    // 仿真采用 1 MHz 参数缩短 UART 和测量窗口；逻辑关系与默认 50 MHz 一致。
-    tt_um_wave_measure #(.FREF_HZ(1000000)) user_project (
+    // 与综合/网表保持同一 50 MHz 时基；不要在测试台中覆盖顶层参数。
+    tt_um_wave_measure user_project (
 `ifdef GL_TEST
         .VPWR(VPWR), .VGND(VGND),
 `endif
