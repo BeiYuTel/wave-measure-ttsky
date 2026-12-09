@@ -49,7 +49,7 @@ Response: `5A CMD ADDR D0 D1 D2 D3 XOR`
 4. For external loopback, connect `WAVE_OUT` to `MEAS_IN` and set `ui_in[1]=1`.
 5. Start the automatic self-test by writing CTRL bit2. Poll SELF_BUSY, then read SELF_META, SELF_MAX_ERR, and SELF_LAST.
 
-The RTL cocotb suite verifies UART register access, square-wave measurement, ten-period PWM measurement, external loopback, no-edge timeout, and the complete four-point self-test. The Tiny Tapeout cloud flow has also completed post-PnR GDS generation, Precheck/Magic DRC, viewer deployment, and gate-level simulation; its setup and hold reports show zero timing violations. This is not an independent manufacturing signoff: LVS, silicon return, pad/package/board-level validation, and reference-instrument frequency comparison still remain outside the current evidence.
+The main RTL cocotb suite verifies UART register access, square-wave measurement, ten-period PWM measurement, external loopback, no-edge timeout, and the complete four-point self-test. A separate directed unit test injects unequal period and high-width errors and checks that SELF_MAX_ERR reports the larger value. The Tiny Tapeout cloud flow generates post-PnR GDS and runs Precheck/Magic DRC, viewer deployment, gate-level simulation, and LVS. Signoff evidence is revision-specific: STA/DRV, DRC, antenna, LVS, Precheck, and RTL/gate-level XML must all be checked for the current commit. Silicon return, pad/package/board-level validation, and reference-instrument frequency comparison remain outside the digital flow evidence.
 
 # External hardware
 

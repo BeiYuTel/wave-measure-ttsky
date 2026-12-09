@@ -7,7 +7,7 @@ project:
   description: "A 32-bit phase-accumulator square/PWM waveform generator with edge-timestamp measurement, UART registers, internal/external loopback, and a four-point self-test sweep. It reports raw timing counts and relative self-test errors; it is not an analog DDS or an absolute-frequency calibrator."
   language: "Verilog"
   clock_hz: 50000000
-  # Post-PnR standard-cell area is 57737.9 um^2 on a 2x2 tile; setup/hold reports from the TT flow have zero violations.
+  # Post-PnR area and timing are revision-specific; use the final flow metrics for the current commit.
   tiles: "2x2"
   top_module: "tt_um_wave_measure"
   source_files:

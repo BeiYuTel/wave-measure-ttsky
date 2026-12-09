@@ -1,42 +1,50 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# Programmable Waveform Generator and Timestamp Measurement
 
-# Tiny Tapeout Verilog Project Template
+`tt_um_wave_measure` is a Tiny Tapeout digital subsystem that combines a programmable square/PWM source, an edge-timestamp measurement engine, a UART register interface, internal/external loopback, and a four-point self-test on one 50 MHz hardware timebase.
 
-- [Read the documentation for project](docs/info.md)
+This is **not** an analog DDS, oscilloscope, or arbitrary-waveform generator. The design has no ADC, DAC, PLL, waveform sample memory, floating-point unit, or divider. Frequency and duty cycle are calculated by the host from raw clock counts returned by the chip.
 
-## What is Tiny Tapeout?
+## Features
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+- 32-bit phase-accumulator square/PWM generator;
+- 16-bit PWM duty control;
+- rising/falling edge timestamps with raw period, high-width, low-width, and status registers;
+- 1/10/100/1000-period accumulation and four timeout windows;
+- internal waveform loopback or external measurement input;
+- 115200 8N1 UART with fixed eight-byte binary register frames;
+- four-point 25% PWM self-test with period/high-width tolerance checks and maximum absolute error reporting.
 
-To learn more and get started, visit https://tinytapeout.com.
+## Register and pin documentation
 
-## Set up your Verilog project
+See [`docs/info.md`](docs/info.md) for the UART protocol, register map, self-test points, operating sequence, and external hardware notes. `info.yaml` contains the Tiny Tapeout pinout.
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+## Verification
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+The main cocotb suite covers UART access, square-wave measurement, PWM accumulation, external loopback, timeout handling, and the four-point self-test. A separate directed unit test injects unequal period and high-width errors and verifies that `SELF_MAX_ERR` reports the larger error; this prevents an all-zero nominal test from hiding a max-error selection bug.
 
-## Enable GitHub actions to build the results page
+```sh
+cd test
+make clean
+make
+python -m cocotb_tools.check_results results.xml
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+cd selftest_unit
+make clean
+make
+python -m cocotb_tools.check_results results.xml
+```
 
-## Resources
+The `test` workflow runs both RTL suites. The `gds` workflow builds GDS and runs Tiny Tapeout Precheck, viewer generation, and gate-level simulation. Signoff must be evaluated from the current revision's metrics, STA/DRV, DRC, antenna, LVS, Precheck, and RTL/gate-level XML—not from the Actions badge alone.
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+## Repository layout
 
-## What next?
+- `src/`: synthesizable Verilog and timing constraints;
+- `test/`: main RTL/gate-level cocotb regression and reference model;
+- `test/selftest_unit/`: directed self-test maximum-error regression;
+- `backend_steps/`: detailed-routing DRV closure steps;
+- `docs/`: user-facing design documentation;
+- `.github/workflows/`: reproducible cloud flows.
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+## Scope of evidence
+
+Passing RTL, gate-level, physical, and Tiny Tapeout checks supports module-level tapeout submission readiness. It does not mean that silicon has been fabricated, packaged, measured on a board, or compared against a calibrated frequency reference.

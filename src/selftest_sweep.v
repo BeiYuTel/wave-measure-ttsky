@@ -152,8 +152,9 @@ module selftest_sweep (
                 end
 
                 S_UPDATE: begin
-                    if (latched_point > max_error)
-                        max_error <= latched_point;
+                    // SELF_MAX_ERR 必须同时覆盖周期误差与高电平误差。
+                    if (point_error > max_error)
+                        max_error <= point_error;
 
                     if (!latched_period_ok) begin
                         fail <= 1'b1;
