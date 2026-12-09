@@ -20,7 +20,7 @@ See [`docs/info.md`](docs/info.md) for the UART protocol, register map, self-tes
 
 ## Verification
 
-The main cocotb suite covers UART access, square-wave measurement, PWM accumulation, external loopback, timeout handling, and the four-point self-test. A separate directed unit test injects unequal period and high-width errors and verifies that `SELF_MAX_ERR` reports the larger error; this prevents an all-zero nominal test from hiding a max-error selection bug.
+The main cocotb suite covers UART access, square-wave measurement, PWM accumulation, external loopback, timeout handling, and the four-point self-test. A separate directed unit test injects a period-only error at the first point and verifies that `SELF_MAX_ERR` reaches 2 instead of 0 (the original bug), checks that the largest of four points is selected even when it appears only on the high width, and checks the saturated value 3 for an out-of-tolerance point. `SELF_MAX_ERR` is a 2-bit saturating field: 0..2 are exact errors and 3 means out of tolerance, so no 32-bit comparator sits on the critical path.
 
 ```sh
 cd test

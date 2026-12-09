@@ -36,7 +36,7 @@ module selftest_sweep (
     reg [31:0] snapshot_high;
     reg [31:0] latched_period_error;
 
-    reg [31:0] latched_point;
+    reg [1:0] latched_point;
     reg        latched_period_ok;
     reg        latched_high_ok;
 
@@ -56,10 +56,13 @@ module selftest_sweep (
     wire [31:0] high_error = (snapshot_high > expected_high) ?
                              (snapshot_high - expected_high) :
                              (expected_high - snapshot_high);
-    wire [31:0] point_error = (latched_period_error > high_error) ?
-                              latched_period_error : high_error;
     wire        period_ok = period_error <= 32'd2;
     wire        high_ok = high_error <= 32'd2;
+    // 容差为 2，故 0..2 表示真实误差；3 表示已超差（误差大于 2），
+    // 这样最大误差寄存器只需 2 位比较，避免 32 位比较器挤占时序与面积。
+    wire [1:0]  period_rep = latched_period_ok ? latched_period_error[1:0] : 2'd3;
+    wire [1:0]  high_rep   = high_ok ? high_error[1:0] : 2'd3;
+    wire [1:0]  point_rep  = (period_rep > high_rep) ? period_rep : high_rep;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -79,7 +82,7 @@ module selftest_sweep (
             expected_total <= 32'd256;
             snapshot_high <= 32'd0;
             latched_period_error <= 32'd0;
-            latched_point <= 32'd0;
+            latched_point <= 2'd0;
             latched_period_ok <= 1'b1;
             latched_high_ok <= 1'b1;
         end else begin
@@ -146,15 +149,15 @@ module selftest_sweep (
                 end
 
                 S_COMP: begin
-                    // 本测试点的最大误差在此级锁存，避免两个 32 位比较器串联。
-                    latched_point <= point_error;
+                    // 本测试点的最大误差在此级锁存（2 位饱和表示）。
+                    latched_point <= point_rep;
                     latched_high_ok <= high_ok;
                     state <= S_UPDATE;
                 end
 
                 S_UPDATE: begin
-                    if (latched_point > max_error)
-                        max_error <= latched_point;
+                    if (latched_point > max_error[1:0])
+                        max_error <= {30'd0, latched_point};
 
                     if (!latched_period_ok) begin
                         fail <= 1'b1;
