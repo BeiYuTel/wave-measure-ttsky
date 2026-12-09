@@ -49,7 +49,25 @@ global_route -congestion_iterations 50 -verbose -allow_congestion
 global_route -start_incremental
 read_spef "$::env(DRV_FIRST_SPEF)"
 est::set_parasitics_src detailed_routing
+
+# Keep the tighter PNR slew/cap constraints, but use the actual signoff fanout
+# limit for this detailed-parasitics pass.  With the PNR-only fanout=8
+# overconstraint, repair_design splits an already buffered net and then tries
+# to repair the new, not-yet-globally-routed subnet in the same pass.  In this
+# OpenROAD version that can mix loads from different dbNets and abort with
+# ODB-1200.  Fanout=10 is the signoff constraint, not a signoff relaxation.
+set signoff_sdc_path [file normalize "$script_dir/../src/signoff.sdc"]
+set signoff_sdc_file [open $signoff_sdc_path r]
+set signoff_sdc_text [read $signoff_sdc_file]
+close $signoff_sdc_file
+if {![regexp -line {^set_max_fanout\s+([0-9.]+)\s+\[current_design\]} \
+        $signoff_sdc_text -> signoff_max_fanout]} {
+    error "Cannot read signoff max_fanout from $signoff_sdc_path"
+}
+puts "DRV_DETAILED_REPAIR_FANOUT=$signoff_max_fanout PNR_OVERCONSTRAINT=$::env(MAX_FANOUT_CONSTRAINT)"
+set_max_fanout $signoff_max_fanout [current_design]
 repair_design -verbose -max_wire_length 0 -slew_margin 20 -cap_margin 20
+set_max_fanout $::env(MAX_FANOUT_CONSTRAINT) [current_design]
 
 # repair_design skips clock nets; split the root and then repair its child nets.
 set clk_root [get_nets clknet_0_clk]
