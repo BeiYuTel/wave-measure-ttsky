@@ -56,8 +56,8 @@ module selftest_sweep (
     wire [31:0] high_error = (snapshot_high > expected_high) ?
                              (snapshot_high - expected_high) :
                              (expected_high - snapshot_high);
-    wire [31:0] point_error = (latched_period_error > latched_point) ?
-                              latched_period_error : latched_point;
+    wire [31:0] point_error = (latched_period_error > high_error) ?
+                              latched_period_error : high_error;
     wire        period_ok = period_error <= 32'd2;
     wire        high_ok = high_error <= 32'd2;
 
@@ -146,15 +146,15 @@ module selftest_sweep (
                 end
 
                 S_COMP: begin
-                    latched_point <= high_error;
+                    // 本测试点的最大误差在此级锁存，避免两个 32 位比较器串联。
+                    latched_point <= point_error;
                     latched_high_ok <= high_ok;
                     state <= S_UPDATE;
                 end
 
                 S_UPDATE: begin
-                    // SELF_MAX_ERR 必须同时覆盖周期误差与高电平误差。
-                    if (point_error > max_error)
-                        max_error <= point_error;
+                    if (latched_point > max_error)
+                        max_error <= latched_point;
 
                     if (!latched_period_ok) begin
                         fail <= 1'b1;
