@@ -24,7 +24,7 @@ Request: `A5 CMD ADDR D0 D1 D2 D3 XOR`
 
 Response: `5A CMD ADDR D0 D1 D2 D3 XOR`
 
-`CMD=00` reads and `CMD=01` writes. `XOR` is the XOR of CMD, ADDR, and D0 through D3. A bad request checksum receives no response.
+`CMD=00` reads and `CMD=01` writes. `XOR` is the XOR of CMD, ADDR, and D0 through D3. A bad request checksum receives no response. If a partial frame is interrupted, an inter-byte gap of more than 20000 reference clocks (400 us at 50 MHz, about 4.6 UART frame times) aborts it and returns the parser to the `A5` header-wait state; normal back-to-back frames are unaffected.
 
 | Address | Register | Meaning |
 |---|---|---|
@@ -38,7 +38,7 @@ Response: `5A CMD ADDR D0 D1 D2 D3 XOR`
 | 1C | MEAS_LOW | latest valid low width in ticks |
 | 20 | MEAS_META | completed period count and high/low valid flags |
 | 24 | SELF_META | self-test point, failure reason, done |
-| 28 | SELF_MAX_ERR | maximum period/high-width error, 2-bit saturating: 0..2 exact, 3 = out of tolerance |
+| 28 | SELF_MAX_ERR | exact 32-bit maximum of the period/high-width absolute count errors across the points executed |
 | 2C | SELF_LAST | latest self-test total-period count |
 
 # How to test
@@ -49,7 +49,7 @@ Response: `5A CMD ADDR D0 D1 D2 D3 XOR`
 4. For external loopback, connect `WAVE_OUT` to `MEAS_IN` and set `ui_in[1]=1`.
 5. Start the automatic self-test by writing CTRL bit2. Poll SELF_BUSY, then read SELF_META, SELF_MAX_ERR, and SELF_LAST.
 
-The main RTL cocotb suite verifies UART register access, square-wave measurement, ten-period PWM measurement, external loopback, no-edge timeout, and the complete four-point self-test. A separate directed unit test injects a period-only error at the first point and checks that SELF_MAX_ERR reaches 2 (the original bug reported 0), plus a four-point case where the largest error appears only on the high width, and a saturated case that must report 3. Because the tolerance is 2 counts, SELF_MAX_ERR stores a 2-bit saturating value instead of the exact 32-bit maximum, which keeps the comparator off the critical path. The Tiny Tapeout cloud flow generates post-PnR GDS and runs Precheck/Magic DRC, viewer deployment, gate-level simulation, and LVS. Signoff evidence is revision-specific: STA/DRV, DRC, antenna, LVS, Precheck, and RTL/gate-level XML must all be checked for the current commit. Silicon return, pad/package/board-level validation, and reference-instrument frequency comparison remain outside the digital flow evidence.
+The 12-test main RTL cocotb suite verifies UART register access, checksum rejection, interrupted-frame resynchronization, square-wave measurement, 1/10/100/1000-period selection, external loopback, timeout and restart, reset during measurement and self-test, and the complete four-point self-test with `SELF_MAX_ERR == 0` for the nominal run. Seven directed unit tests drive the self-test module through its measurement input ports and check exact nominal zero, period-only and high-only errors, largest-of-four selection, both failure reasons, and a 65536-count error that must not saturate. The implementation compares the latched period error, high-width error, and historical maximum serially from bit 31 down to bit 0, then updates `SELF_MAX_ERR` from the exact 32-bit `point_error`; this avoids a wide combinational comparator on the critical path. The Tiny Tapeout cloud flow generates post-PnR GDS and runs Precheck/Magic DRC, viewer deployment, gate-level simulation, and LVS. Signoff evidence is revision-specific: STA/DRV, DRC, antenna, LVS, Precheck, and RTL/gate-level XML must all be checked for the current commit. Silicon return, pad/package/board-level validation, and reference-instrument frequency comparison remain outside the digital flow evidence.
 
 # External hardware
 

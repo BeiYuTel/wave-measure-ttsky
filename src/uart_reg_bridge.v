@@ -18,6 +18,11 @@ module uart_reg_bridge (
     reg [7:0] checksum;
     reg [31:0] request_data;
 
+    // 半帧中断后不能永久停留在解析状态。50 MHz 下 20000 个时钟约为
+    // 4.6 个完整 UART 字节时间，正常连续帧不会触发该超时。
+    localparam [14:0] PARSE_TIMEOUT = 15'd20000;
+    reg [14:0] parse_timeout;
+
     reg response_active;
     reg [2:0] response_index;
     reg [7:0] response_command;
@@ -34,6 +39,7 @@ module uart_reg_bridge (
             command <= 8'd0;
             checksum <= 8'd0;
             request_data <= 32'd0;
+            parse_timeout <= 15'd0;
             reg_addr <= 8'd0;
             reg_req <= 1'b0;
             reg_write <= 1'b0;
@@ -48,6 +54,15 @@ module uart_reg_bridge (
         end else begin
             reg_req <= 1'b0;
             tx_start <= 1'b0;
+
+            if ((parse_state == 3'd0) || rx_valid) begin
+                parse_timeout <= 15'd0;
+            end else if (parse_timeout == PARSE_TIMEOUT) begin
+                parse_state <= 3'd0;
+                parse_timeout <= 15'd0;
+            end else begin
+                parse_timeout <= parse_timeout + 15'd1;
+            end
 
             if (rx_valid) begin
                 case (parse_state)

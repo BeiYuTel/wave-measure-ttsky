@@ -1,6 +1,7 @@
 // 四点自动扫频自测。预期周期均为 2 的幂，25% PWM 高电平也精确。
-// 薄流水切断长组合链：WAIT 快照原始结果，EVAL 只锁存周期误差，
-// COMP 只锁存高电平误差，UPDATE 再比较两者最大值并更新 pass/fail。
+// WAIT/EVAL/COMP 分别锁存测量结果、周期误差和高电平误差。
+// MAX 用 32 个时钟从最高位到最低位串行比较，避免 32 位组合比较器
+// 进入关键路径；UPDATE 使用精确的 point_error 更新 SELF_MAX_ERR。
 module selftest_sweep (
     input  wire        clk,
     input  wire        rst_n,
@@ -22,23 +23,34 @@ module selftest_sweep (
     output reg         phase_clear,
     output reg         meas_start
 );
-    localparam [2:0] S_IDLE   = 3'd0,
-                     S_SETUP  = 3'd1,
-                     S_START  = 3'd2,
-                     S_WAIT   = 3'd3,
-                     S_CLEAR  = 3'd4,
-                     S_EVAL   = 3'd5,
-                     S_COMP   = 3'd6,
-                     S_UPDATE = 3'd7;
+    localparam [3:0] S_IDLE   = 4'd0,
+                     S_SETUP  = 4'd1,
+                     S_START  = 4'd2,
+                     S_WAIT   = 4'd3,
+                     S_CLEAR  = 4'd4,
+                     S_EVAL   = 4'd5,
+                     S_COMP   = 4'd6,
+                     S_UPDATE = 4'd7,
+                     S_MAX    = 4'd8;
 
-    reg [2:0] state;
+    localparam [1:0] REL_EQ = 2'd0,
+                     REL_GT = 2'd1,
+                     REL_LT = 2'd2;
+
+    reg [3:0] state;
     reg [31:0] expected_total;
     reg [31:0] snapshot_high;
     reg [31:0] latched_period_error;
+    reg [31:0] latched_high_error;
 
-    reg [1:0] latched_point;
     reg        latched_period_ok;
     reg        latched_high_ok;
+
+    // 三组无符号串行比较关系：周期/高电平、周期/历史最大、高电平/历史最大。
+    reg [4:0]  bit_index;
+    reg [1:0]  relation_ph;
+    reg [1:0]  relation_pm;
+    reg [1:0]  relation_hm;
 
     always @* begin
         case (test_index)
@@ -58,11 +70,14 @@ module selftest_sweep (
                              (expected_high - snapshot_high);
     wire        period_ok = period_error <= 32'd2;
     wire        high_ok = high_error <= 32'd2;
-    // 容差为 2，故 0..2 表示真实误差；3 表示已超差（误差大于 2），
-    // 这样最大误差寄存器只需 2 位比较，避免 32 位比较器挤占时序与面积。
-    wire [1:0]  period_rep = latched_period_ok ? latched_period_error[1:0] : 2'd3;
-    wire [1:0]  high_rep   = high_ok ? high_error[1:0] : 2'd3;
-    wire [1:0]  point_rep  = (period_rep > high_rep) ? period_rep : high_rep;
+
+    // 相等时选择周期误差即可，二者数值相同。point_error 始终是精确的
+    // 32 位值；point_gt_max 来自串行比较结果，不再例化宽比较器。
+    wire        period_ge_high = relation_ph != REL_LT;
+    wire [31:0] point_error = period_ge_high ? latched_period_error :
+                                               latched_high_error;
+    wire        point_gt_max = period_ge_high ? (relation_pm == REL_GT) :
+                                                (relation_hm == REL_GT);
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -82,9 +97,13 @@ module selftest_sweep (
             expected_total <= 32'd256;
             snapshot_high <= 32'd0;
             latched_period_error <= 32'd0;
-            latched_point <= 2'd0;
+            latched_high_error <= 32'd0;
             latched_period_ok <= 1'b1;
             latched_high_ok <= 1'b1;
+            bit_index <= 5'd31;
+            relation_ph <= REL_EQ;
+            relation_pm <= REL_EQ;
+            relation_hm <= REL_EQ;
         end else begin
             phase_clear <= 1'b0;
             meas_start <= 1'b0;
@@ -149,15 +168,52 @@ module selftest_sweep (
                 end
 
                 S_COMP: begin
-                    // 本测试点的最大误差在此级锁存（2 位饱和表示）。
-                    latched_point <= point_rep;
+                    latched_high_error <= high_error;
                     latched_high_ok <= high_ok;
-                    state <= S_UPDATE;
+                    bit_index <= 5'd31;
+                    relation_ph <= REL_EQ;
+                    relation_pm <= REL_EQ;
+                    relation_hm <= REL_EQ;
+                    state <= S_MAX;
+                end
+
+                // 每个时钟只比较一个位。一旦较高位不同，关系就保持不变。
+                S_MAX: begin
+                    if (relation_ph == REL_EQ) begin
+                        if (latched_period_error[bit_index] &&
+                            !latched_high_error[bit_index])
+                            relation_ph <= REL_GT;
+                        else if (!latched_period_error[bit_index] &&
+                                 latched_high_error[bit_index])
+                            relation_ph <= REL_LT;
+                    end
+                    if (relation_pm == REL_EQ) begin
+                        if (latched_period_error[bit_index] &&
+                            !max_error[bit_index])
+                            relation_pm <= REL_GT;
+                        else if (!latched_period_error[bit_index] &&
+                                 max_error[bit_index])
+                            relation_pm <= REL_LT;
+                    end
+                    if (relation_hm == REL_EQ) begin
+                        if (latched_high_error[bit_index] &&
+                            !max_error[bit_index])
+                            relation_hm <= REL_GT;
+                        else if (!latched_high_error[bit_index] &&
+                                 max_error[bit_index])
+                            relation_hm <= REL_LT;
+                    end
+
+                    if (bit_index == 5'd0) begin
+                        state <= S_UPDATE;
+                    end else begin
+                        bit_index <= bit_index - 5'd1;
+                    end
                 end
 
                 S_UPDATE: begin
-                    if (latched_point > max_error[1:0])
-                        max_error <= {30'd0, latched_point};
+                    if (point_gt_max)
+                        max_error <= point_error;
 
                     if (!latched_period_ok) begin
                         fail <= 1'b1;

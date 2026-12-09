@@ -194,6 +194,118 @@ async def test_selftest_sweep(dut):
     dut._log.info(f"自测: STATUS={status:08x}, META={meta:08x}, max_error={max_error}, last={last_total}")
     assert (status >> 9) & 1, "四点自测未通过"
     assert ((status >> 10) & 1) == 0
-    assert max_error <= 2
+    assert max_error == 0, f"精确四点自测的最大误差必须为 0，实际为 {max_error}"
     assert last_total == 262144
     assert (meta >> 8) & 1
+
+
+@cocotb.test()
+async def test_uart_bad_checksum_has_no_response(dut):
+    """校验错误的请求不得产生响应，随后合法请求仍应正常执行。"""
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
+    await reset(dut)
+    uart = Uart(dut)
+    before = await uart.read(0x08)
+    frame = bytearray(request_frame(0, 0x08, 0))
+    frame[-1] ^= 0x01
+    for b in frame:
+        await uart.send_byte(b)
+    for _ in range(3000):
+        await RisingEdge(dut.clk)
+        assert int(dut.uio_out[1].value) == 1, "校验错误帧触发了 UART 响应"
+    assert await uart.read(0x08) == before
+
+
+@cocotb.test()
+async def test_uart_interrupted_frame_resynchronizes(dut):
+    """半帧中断并空闲后，下一帧必须从 A5 重新同步。"""
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
+    await reset(dut)
+    uart = Uart(dut)
+    for b in request_frame(1, 0x08, 0x00123456)[:4]:
+        await uart.send_byte(b)
+    await ClockCycles(dut.clk, 25_000)
+    await uart.write(0x08, 0x00654321)
+    assert await uart.read(0x08) == 0x00654321
+
+
+@cocotb.test()
+async def test_average_period_selection(dut):
+    """1/10/100/1000 周期选择均返回对应的精确累计计数。"""
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
+    await reset(dut)
+    uart = Uart(dut)
+    await start_wave(uart, 0x01000000, 0x4000, True)
+    for average_sel, periods in enumerate((1, 10, 100, 1000)):
+        total, high, low, meta = await measure(uart, average_sel=average_sel)
+        assert total == 256 * periods, (average_sel, total)
+        assert high == 64 and low == 192
+        assert (meta & 0xFFFF) == periods
+        assert ((meta >> 16) & 3) == 3
+
+
+@cocotb.test()
+async def test_timeout_then_restart(dut):
+    """无输入沿超时后，重新启动测量必须能正常完成。"""
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
+    await reset(dut)
+    uart = Uart(dut)
+    await uart.write(0x00, 0x00)
+    await uart.write(0x10, 0x00)
+    await uart.write(0x00, 0x02)
+    await ClockCycles(dut.clk, 600_000)
+    status = await uart.read(0x04)
+    assert ((status >> 4) & 7) == 2
+
+    await start_wave(uart, 0x01000000, 0x8000, False)
+    total, high, low, meta = await measure(uart)
+    assert total == 256 and high == 128 and low == 128
+    assert (meta & 0xFFFF) == 1
+
+
+@cocotb.test()
+async def test_reset_during_measurement_leaves_no_hang(dut):
+    """测量中复位后状态清零，并能重新配置和完成测量。"""
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
+    await reset(dut)
+    uart = Uart(dut)
+    await start_wave(uart, 0x01000000, 0x8000, False)
+    await uart.write(0x10, 0x04)
+    await uart.write(0x00, 0x03)
+    await ClockCycles(dut.clk, 1000)
+    dut.rst_n.value = 0
+    await ClockCycles(dut.clk, 10)
+    dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 10)
+    assert await uart.read(0x04) == 0
+
+    await start_wave(uart, 0x01000000, 0x8000, False)
+    total, high, low, _ = await measure(uart)
+    assert total == 256 and high == 128 and low == 128
+
+
+@cocotb.test()
+async def test_reset_during_selftest_leaves_no_hang(dut):
+    """自测中复位后无悬挂 busy/pass/fail，并可重新完成四点自测。"""
+    cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
+    await reset(dut)
+    uart = Uart(dut)
+    await uart.write(0x00, 0x04)
+    await ClockCycles(dut.clk, 1000)
+    dut.rst_n.value = 0
+    await ClockCycles(dut.clk, 10)
+    dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 10)
+    assert await uart.read(0x04) == 0
+
+    await uart.write(0x00, 0x04)
+    status = 0
+    for _ in range(50):
+        status = await uart.read(0x04)
+        if not ((status >> 8) & 1):
+            break
+        await ClockCycles(dut.clk, 1000)
+    assert (status >> 9) & 1
+    assert ((status >> 10) & 1) == 0
+    assert await uart.read(0x28) == 0
+    assert (await uart.read(0x24) >> 8) & 1
