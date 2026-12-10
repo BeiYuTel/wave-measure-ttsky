@@ -35,3 +35,16 @@ finish a pre-existing incremental global-routing transaction.
 
 This run is not an accepted signoff candidate and no artifact from it may be
 mixed with a later successful run.
+
+## Run 48514317523 - failed at the same net after topology rebuild
+
+- Branch commit: `58e743f19bf39a4eab279a1cc44879a3d06f42b9`
+- RTL, directed and host tool tests passed.
+- First detailed route reached 0 DRC and 0 antenna violations.
+- After routed-parasitic `repair_design`, the repaired database still failed
+  with `[GRT-0183] Net net639: heap underflow`.
+- The full-global-route experiment was therefore necessary but not sufficient.
+- Placement utilization reached 82.755%, and GPL reported that target density
+  0.60 was too low for the available free area.
+- Next single-variable experiment: set `PL_TARGET_DENSITY_PCT` from 60 to 70.
+  No RTL or signoff constraint changes.
