@@ -93,6 +93,8 @@ Candidate features, subject to area and timing closure:
 - [x] Provide a host-side Python library/CLI compatible with the v0.2 register map.
 - [ ] Validate the host tool against physical hardware.
 - [x] Select the minimum RTL feature set that fits area and hold margin.
+- [x] Validate Stage A RTL and directed unit tests.
+- [ ] Close Stage A GDS, precheck and gate-level signoff.
 - [ ] Execute the complete v0.3 signoff flow.
 
 The current scope proposal is in [`SCOPE_DECISION.md`](SCOPE_DECISION.md). Stage A focuses on identity, scratch, UART error observability and alive/POST; Stage B adds coherent continuous measurement only if the resource budget remains acceptable.

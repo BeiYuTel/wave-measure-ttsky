@@ -46,7 +46,6 @@ source "$::env(SCRIPTS_DIR)/openroad/common/set_routing_layers.tcl"
 source "$::env(SCRIPTS_DIR)/openroad/common/set_layer_adjustments.tcl"
 set_macro_extension $::env(GRT_MACRO_EXTENSION)
 global_route -congestion_iterations 50 -verbose -allow_congestion
-global_route -start_incremental
 read_spef "$::env(DRV_FIRST_SPEF)"
 est::set_parasitics_src detailed_routing
 
@@ -77,10 +76,12 @@ if {[llength $clk_root] != 1} {
 rsz::repair_net_cmd $clk_root 0 20 20
 source "$::env(SCRIPTS_DIR)/openroad/common/dpl.tcl"
 unset_dont_touch_objects
-global_route -end_incremental -congestion_iterations 50 -verbose -allow_congestion
+# repair_design may split existing nets and create new buffers.  Rebuild the
+# complete global-routing guides from the repaired database instead of ending
+# a stale incremental transaction that does not contain the new topology.
+global_route -congestion_iterations 50 -verbose -allow_congestion
 
 estimate_parasitics -global_routing
-global_route -start_incremental
 set root_loads [get_pins -of_objects [get_nets clknet_0_clk] -filter "direction == input"]
 foreach load_pin $root_loads {
     set load_cell [get_cells -of_objects $load_pin]
@@ -91,7 +92,7 @@ foreach load_pin $root_loads {
 }
 source "$::env(SCRIPTS_DIR)/openroad/common/dpl.tcl"
 unset_dont_touch_objects
-global_route -end_incremental -congestion_iterations 50 -verbose -allow_congestion
+global_route -congestion_iterations 50 -verbose -allow_congestion
 write_guide "$::env(STEP_DIR)/after_grt.guide"
 
 setup_drt
