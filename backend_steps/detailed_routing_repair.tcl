@@ -108,6 +108,18 @@ if {[catch {
     extract_parasitics -ext_model_file $rcx_rules -lef_res
     write_spef $final_spef
     read_spef $final_spef
+    if {![regexp -line {^set_max_transition\s+([0-9.]+)\s+\[current_design\]} \
+            $signoff_sdc_text -> signoff_max_transition]} {
+        error "Cannot read signoff max_transition from $signoff_sdc_path"
+    }
+    if {![regexp -line {^set_max_capacitance\s+([0-9.]+)\s+\[current_design\]} \
+            $signoff_sdc_text -> signoff_max_capacitance]} {
+        error "Cannot read signoff max_capacitance from $signoff_sdc_path"
+    }
+    puts "DRV_DIAG_SIGNOFF_LIMITS=transition:$signoff_max_transition cap:$signoff_max_capacitance fanout:$signoff_max_fanout"
+    set_max_transition $signoff_max_transition [current_design]
+    set_max_capacitance $signoff_max_capacitance [current_design]
+    set_max_fanout $signoff_max_fanout [current_design]
 } diagnostic_error]} {
     puts "DRV_DIAG_PARASITICS_ERROR=$diagnostic_error"
 } else {
@@ -122,4 +134,7 @@ if {[catch {
         }
     }
 }
+set_max_transition $::env(MAX_TRANSITION_CONSTRAINT) [current_design]
+set_max_capacitance $::env(MAX_CAPACITANCE_CONSTRAINT) [current_design]
+set_max_fanout $::env(MAX_FANOUT_CONSTRAINT) [current_design]
 write_views
