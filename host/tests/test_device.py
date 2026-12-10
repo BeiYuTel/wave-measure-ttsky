@@ -90,6 +90,11 @@ class DeviceTests(unittest.TestCase):
         self.device.enable_wave(True)
         self.assertEqual(self.device.read_register(CTRL), 0x1)
 
+    def test_phase_clear_preserves_wave_enable(self) -> None:
+        self.device.enable_wave(True)
+        self.device.clear_phase()
+        self.assertEqual(self.device.read_register(CTRL), 0x9)
+
     def test_measurement_decode(self) -> None:
         self.transport.registers.update(
             {
