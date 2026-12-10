@@ -63,3 +63,16 @@ The first Stage A bundle exceeded the practical 2x2 routing margin. UART error
 counters were removed from the first accepted hardware revision and moved back
 to the deferred backlog. Identity, scratch, boot status and heartbeat remain.
 No signoff threshold was changed.
+
+## Run 48519672405 - reached final signoff but failed max slew
+
+- Branch commit: `6796c1aa873400012d3e791504782d7ca57ae6ec`
+- RTL, directed and host tool tests passed.
+- Detailed routing completed and antenna checks reached zero.
+- Final post-PnR STA reported five max-slew violations in each of
+  `nom_ss_100C_1v60` and `max_ss_100C_1v60`.
+- Max capacitance produced no violations; this is now a narrow slow-corner
+  transition issue rather than a routing-topology crash.
+- Next single-variable experiment: tighten the PnR process constraint
+  `MAX_TRANSITION_CONSTRAINT` from 0.50 ns to 0.45 ns. The formal signoff limit
+  remains 0.75 ns.

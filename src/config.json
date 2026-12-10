@@ -33,7 +33,7 @@
 
   "//": "Backend-only DRV closure: overconstrain PNR, but keep signoff at 0.75ns/0.20pF/fanout 10.",
   "DEFAULT_CORNER": "max_ss_100C_1v60",
-  "MAX_TRANSITION_CONSTRAINT": 0.50,
+  "MAX_TRANSITION_CONSTRAINT": 0.45,
   "MAX_CAPACITANCE_CONSTRAINT": 0.12,
   "MAX_FANOUT_CONSTRAINT": 8,
   "SIGNOFF_SDC_FILE": "dir::signoff.sdc",
