@@ -11,7 +11,8 @@ module uart_reg_bridge (
     input  wire [31:0] reg_rdata,
     output reg  [7:0]  tx_data,
     output reg         tx_start,
-    input  wire        tx_busy
+    input  wire        tx_busy,
+    output wire [31:0] error_counts
 );
     reg [2:0] parse_state;
     reg [7:0] command;
@@ -28,10 +29,20 @@ module uart_reg_bridge (
     reg [7:0] response_command;
     reg [7:0] response_addr;
     reg [31:0] response_data;
+    reg [7:0] checksum_error_count;
+    reg [7:0] timeout_error_count;
+    reg [7:0] command_error_count;
 
     wire [7:0] response_checksum = response_command ^ response_addr ^
         response_data[7:0] ^ response_data[15:8] ^
         response_data[23:16] ^ response_data[31:24];
+
+    function [7:0] saturating_increment;
+        input [7:0] value;
+        begin
+            saturating_increment = (value == 8'hFF) ? value : value + 8'd1;
+        end
+    endfunction
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -51,6 +62,9 @@ module uart_reg_bridge (
             response_data <= 32'd0;
             tx_data <= 8'd0;
             tx_start <= 1'b0;
+            checksum_error_count <= 8'd0;
+            timeout_error_count <= 8'd0;
+            command_error_count <= 8'd0;
         end else begin
             reg_req <= 1'b0;
             tx_start <= 1'b0;
@@ -60,6 +74,7 @@ module uart_reg_bridge (
             end else if (parse_timeout == PARSE_TIMEOUT) begin
                 parse_state <= 3'd0;
                 parse_timeout <= 15'd0;
+                timeout_error_count <= saturating_increment(timeout_error_count);
             end else begin
                 parse_timeout <= parse_timeout + 15'd1;
             end
@@ -101,8 +116,13 @@ module uart_reg_bridge (
                         parse_state <= 3'd7;
                     end
                     3'd7: begin
-                        if ((rx_data == checksum) &&
-                            ((command == 8'h00) || (command == 8'h01))) begin
+                        if (rx_data != checksum) begin
+                            checksum_error_count <=
+                                saturating_increment(checksum_error_count);
+                        end else if ((command != 8'h00) && (command != 8'h01)) begin
+                            command_error_count <=
+                                saturating_increment(command_error_count);
+                        end else begin
                             reg_req <= 1'b1;
                             reg_write <= (command == 8'h01);
                             reg_wdata <= request_data;
@@ -110,7 +130,8 @@ module uart_reg_bridge (
                             response_index <= 3'd0;
                             response_command <= command;
                             response_addr <= reg_addr;
-                            response_data <= (command == 8'h00) ? reg_rdata : request_data;
+                            response_data <= (command == 8'h00) ?
+                                             reg_rdata : request_data;
                         end
                         parse_state <= 3'd0;
                     end
@@ -137,4 +158,7 @@ module uart_reg_bridge (
             end
         end
     end
+
+    assign error_counts = {8'd0, command_error_count,
+                           timeout_error_count, checksum_error_count};
 endmodule

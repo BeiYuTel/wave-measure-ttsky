@@ -6,6 +6,9 @@ This is **not** an analog DDS, oscilloscope, or arbitrary-waveform generator. Th
 
 ## Features
 
+- chip ID, version, capability, scratch and boot-status registers;
+- saturating UART checksum, partial-frame and unknown-command counters;
+- a heartbeat output for basic clock/sequential-logic bring-up;
 - 32-bit phase-accumulator square/PWM generator;
 - 16-bit PWM duty control;
 - rising/falling edge timestamps with raw period, high-width, low-width, and status registers;
@@ -20,7 +23,7 @@ See [`docs/info.md`](docs/info.md) for the UART protocol, register map, self-tes
 
 ## Verification
 
-The 12-test main cocotb suite covers UART access, checksum rejection, interrupted-frame resynchronization, square-wave measurement, 1/10/100/1000-period accumulation, external loopback, timeout/restart, reset recovery, and the four-point self-test with an exact `SELF_MAX_ERR == 0` assertion for the nominal run. Seven directed unit tests drive the self-test module through its measurement input ports and verify period-only and high-only errors, largest-of-four selection, both failure reasons, and an exact 65536-count error. `SELF_MAX_ERR` remains a full 32-bit maximum: the implementation compares period error, high-width error, and the historical maximum serially from bit 31 to bit 0, avoiding a wide combinational comparator on the critical path.
+The 14-test main cocotb suite covers UART access, identity/scratch registers, UART error counters, checksum rejection, interrupted-frame resynchronization, heartbeat/boot status, square-wave measurement, 1/10/100/1000-period accumulation, external loopback, timeout/restart, reset recovery, and the four-point self-test with an exact `SELF_MAX_ERR == 0` assertion for the nominal run. Seven directed unit tests drive the self-test module through its measurement input ports and verify period-only and high-only errors, largest-of-four selection, both failure reasons, and an exact 65536-count error. `SELF_MAX_ERR` remains a full 32-bit maximum: the implementation compares period error, high-width error, and the historical maximum serially from bit 31 to bit 0, avoiding a wide combinational comparator on the critical path.
 
 ```sh
 cd test

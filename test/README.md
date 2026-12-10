@@ -4,20 +4,22 @@ This directory contains the integrated RTL/gate-level cocotb regression for `tt_
 
 ## Integrated suite
 
-The 12 tests cover:
+The 14 tests cover:
 
-1. UART register writes/reads and frame handling;
+1. UART identity, scratch, register writes/reads and frame handling;
 2. internal square-wave measurement;
 3. ten-period PWM measurement;
 4. external-loopback measurement;
 5. no-edge timeout;
 6. nominal four-point self-test with `SELF_MAX_ERR == 0`;
-7. no response to a bad UART checksum;
-8. resynchronization after an interrupted UART frame;
-9. 1/10/100/1000-period selection;
-10. measurement restart after timeout;
-11. reset during measurement;
-12. reset during self-test.
+7. no response to a bad UART checksum and checksum error counting;
+8. no response to an unknown command and command error counting;
+9. resynchronization and timeout counting after an interrupted UART frame;
+10. heartbeat output and boot status;
+11. 1/10/100/1000-period selection;
+12. measurement restart after timeout;
+13. reset during measurement;
+14. reset during self-test.
 
 Run the RTL suite:
 

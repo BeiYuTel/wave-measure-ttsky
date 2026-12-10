@@ -14,6 +14,9 @@ from .protocol import (
 )
 from .register_map import (
     CTRL,
+    BOOT_STATUS,
+    CAPABILITIES,
+    CHIP_ID,
     DUTY,
     FTW,
     MEAS_CFG,
@@ -25,12 +28,16 @@ from .register_map import (
     SELF_LAST,
     SELF_MAX_ERR,
     SELF_META,
+    SCRATCH,
     STATUS,
+    UART_ERRORS,
+    VERSION,
     WINDOW_SELECTION,
     ControlBits,
     MeasurementMeta,
     SelfMeta,
     Status,
+    UartErrors,
 )
 
 
@@ -72,6 +79,22 @@ class SelfTestResult:
     status_word: int
 
 
+@dataclass(frozen=True)
+class ChipIdentity:
+    chip_id: int
+    version: int
+    capabilities: int
+    boot_status: int
+
+    @property
+    def boot_done(self) -> bool:
+        return bool(self.boot_status & (1 << 1))
+
+    @property
+    def alive_level(self) -> int:
+        return self.boot_status & 1
+
+
 class WaveMeasureDevice:
     def __init__(
         self,
@@ -109,6 +132,24 @@ class WaveMeasureDevice:
 
     def read_status(self) -> Status:
         return Status.from_word(self.read_status_word())
+
+    def read_identity(self) -> ChipIdentity:
+        return ChipIdentity(
+            chip_id=self.read_register(CHIP_ID),
+            version=self.read_register(VERSION),
+            capabilities=self.read_register(CAPABILITIES),
+            boot_status=self.read_register(BOOT_STATUS),
+        )
+
+    def scratch_test(self, value: int = 0xA5C35A3C) -> bool:
+        if not 0 <= value <= 0xFFFFFFFF:
+            raise ValueError("scratch value must be a 32-bit unsigned integer")
+        written = self.write_register(SCRATCH, value)
+        readback = self.read_register(SCRATCH)
+        return written == value and readback == value
+
+    def read_uart_errors(self) -> UartErrors:
+        return UartErrors.from_word(self.read_register(UART_ERRORS))
 
     def ftw_for_frequency(self, frequency_hz: float) -> int:
         if not 0 < frequency_hz <= self.fref_hz / 2:

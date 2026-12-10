@@ -1,6 +1,7 @@
 """Host-side tools for the wave-measure UART register interface."""
 
 from .device import (
+    ChipIdentity,
     MeasurementResult,
     SelfTestResult,
     WaveMeasureDevice,
@@ -12,6 +13,7 @@ from .transport import SerialTransport
 
 __all__ = [
     "MeasurementResult",
+    "ChipIdentity",
     "ProtocolError",
     "Response",
     "SelfTestResult",

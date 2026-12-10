@@ -30,6 +30,7 @@ The protocol and device tests use only the Python standard library. `pyserial` i
 ## Commands
 
 ```sh
+wave-measure --port /dev/ttyUSB0 info
 wave-measure --port /dev/ttyUSB0 status
 wave-measure --port /dev/ttyUSB0 dump
 wave-measure --port /dev/ttyUSB0 read --address 0x08
@@ -38,6 +39,8 @@ wave-measure --port /dev/ttyUSB0 wave --frequency 10000 --duty 0x4000 --pwm --en
 wave-measure --port /dev/ttyUSB0 measure --periods 10 --window 100ms
 wave-measure --port /dev/ttyUSB0 selftest
 ```
+
+`info` reads CHIP_ID, VERSION, CAPABILITIES, BOOT_STATUS and UART error counters added in the v0.3 Stage A branch. Against a v0.2 chip these addresses return zero; use `status` and the original 0x00-0x2C registers for the older hardware.
 
 `--fref` defaults to 50,000,000 Hz and must match the clock used by the chip.
 

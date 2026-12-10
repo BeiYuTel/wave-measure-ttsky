@@ -26,7 +26,8 @@ The 0x00-0x2C register map from v0.2 must remain backward compatible. Existing f
 ### PR-03 Bring-up observability
 
 - At least one low-frequency alive output must show that the clock and sequential logic are running.
-- A power-on/self-test state must be externally observable before the host configures the waveform.
+- A boot/alive state must be externally observable before the host configures the waveform.
+- A functional power-on self-test may be added after basic board bring-up; it must not be represented by a fixed pass value without a real test.
 - Disabled or invalid operation must have a documented safe output state.
 
 ### PR-04 Deterministic waveform configuration

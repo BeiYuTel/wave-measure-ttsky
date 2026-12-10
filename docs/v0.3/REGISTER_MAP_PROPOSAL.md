@@ -14,8 +14,8 @@ Addresses 0x00-0x2C and their existing meanings remain unchanged. New host softw
 | 0x34 | VERSION | RO | Major/minor/patch/build bytes |
 | 0x38 | CAPABILITIES | RO | Capability bitmap for optional registers and modes |
 | 0x3C | SCRATCH | RW | Arbitrary 32-bit communication test register |
-| 0x40 | UART_ERRORS | RO/W1C | Receive, checksum, partial-frame and command error counters |
-| 0x44 | POST_STATUS | RO | Power-on self-test done/pass/fail and current step |
+| 0x40 | UART_ERRORS | RO | Receive, checksum, partial-frame and command error counters |
+| 0x44 | BOOT_STATUS | RO | Heartbeat snapshot, boot-complete flag and current heartbeat level |
 | 0x48 | MEAS_RANGE_STATUS | RO | Timeout, insufficient-window, overflow, too-fast and invalid-config flags |
 | 0x4C | MEAS_HIGH_TOTAL | RO | High-level ticks accumulated over the complete measurement interval |
 | 0x50 | MEAS_LOW_TOTAL | RO | Low-level ticks accumulated over the complete measurement interval |
@@ -30,7 +30,7 @@ Additional addresses and bits remain reserved.
 | 0 | CHIP_ID/VERSION present |
 | 1 | SCRATCH present |
 | 2 | UART_ERRORS present |
-| 3 | POST_STATUS and alive output present |
+| 3 | BOOT_STATUS and alive output present |
 | 4 | Continuous measurement present |
 | 5 | Atomic snapshot command present |
 | 6 | Accumulated HIGH/LOW totals present |
@@ -77,15 +77,17 @@ Use saturating 8-bit counters:
 
 Write-one-to-clear behavior must be specified and tested if implemented.
 
-## POST_STATUS proposal
+## BOOT_STATUS implementation
+
+Stage A currently defines:
 
 | Field | Meaning |
 |---|---|
-| bit0 | POST done |
-| bit1 | POST pass |
-| bit2 | POST fail |
-| bits7:4 | Failure/step code |
-| bits15:8 | Last completed self-test point |
+| bit31:16 | Current 16-bit heartbeat counter |
+| bit1 | Boot delay complete |
+| bit0 | Current heartbeat output level |
+
+A functional POST result register can replace or extend this definition after a real startup test is specified.
 
 ## MEAS_RANGE_STATUS proposal
 
@@ -101,7 +103,7 @@ Exact applicability of each flag must be verified against the final counter arch
 
 ## Alive output proposal
 
-Use reserved `uo_out[5]` as a slow divided clock or heartbeat. It must be documented as non-functional in v0.2 and present only when CAPABILITIES bit3 is set.
+Stage A uses reserved `uo_out[5]` as a heartbeat derived from bit 15 of the 16-bit alive counter. It is documented as reserved/low in v0.2 and active when CAPABILITIES bit3 is set.
 
 ## Host behavior
 

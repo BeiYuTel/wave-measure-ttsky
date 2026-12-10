@@ -10,6 +10,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from wave_measure.device import WaveMeasureDevice  # noqa: E402
 from wave_measure.register_map import (  # noqa: E402
     CTRL,
+    CAPABILITIES,
+    BOOT_STATUS,
+    CHIP_ID,
     DUTY,
     FTW,
     MEAS_HIGH,
@@ -19,7 +22,9 @@ from wave_measure.register_map import (  # noqa: E402
     SELF_LAST,
     SELF_MAX_ERR,
     SELF_META,
+    SCRATCH,
     STATUS,
+    VERSION,
 )
 
 
@@ -74,6 +79,23 @@ class DeviceTests(unittest.TestCase):
         value = 0x13572468
         self.assertEqual(self.device.write_register(FTW, value), value)
         self.assertEqual(self.device.read_register(FTW), value)
+
+    def test_identity_and_scratch(self) -> None:
+        self.transport.registers.update(
+            {
+                CHIP_ID: 0x574D0001,
+                VERSION: 0x00030000,
+                CAPABILITIES: 0x0000001F,
+                BOOT_STATUS: 0x12340003,
+            }
+        )
+        identity = self.device.read_identity()
+        self.assertEqual(identity.chip_id, 0x574D0001)
+        self.assertEqual(identity.version, 0x00030000)
+        self.assertEqual(identity.capabilities, 0x0000001F)
+        self.assertTrue(identity.boot_done)
+        self.assertTrue(self.device.scratch_test(0xA5C35A3C))
+        self.assertEqual(self.device.read_register(SCRATCH), 0xA5C35A3C)
 
     def test_frequency_to_ftw(self) -> None:
         ftw = self.device.set_frequency(10_000)

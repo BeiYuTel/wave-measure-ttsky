@@ -33,6 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    subparsers.add_parser("info")
     subparsers.add_parser("status")
     subparsers.add_parser("dump")
 
@@ -123,7 +124,20 @@ def run(args: argparse.Namespace) -> int:
             timeout=args.timeout,
         )
 
-        if args.command == "status":
+        if args.command == "info":
+            identity = device.read_identity()
+            output_json(
+                {
+                    "chip_id": f"{identity.chip_id:#010x}",
+                    "version": f"{identity.version:#010x}",
+                    "capabilities": f"{identity.capabilities:#010x}",
+                    "boot_status": f"{identity.boot_status:#010x}",
+                    "boot_done": identity.boot_done,
+                    "alive_level": identity.alive_level,
+                    "uart_errors": dataclasses.asdict(device.read_uart_errors()),
+                }
+            )
+        elif args.command == "status":
             output_json(dataclasses.asdict(device.read_status()))
         elif args.command == "dump":
             output_json(dump_registers(device))

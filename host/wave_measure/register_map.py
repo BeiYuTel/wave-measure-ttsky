@@ -17,6 +17,12 @@ MEAS_META = 0x20
 SELF_META = 0x24
 SELF_MAX_ERR = 0x28
 SELF_LAST = 0x2C
+CHIP_ID = 0x30
+VERSION = 0x34
+CAPABILITIES = 0x38
+SCRATCH = 0x3C
+UART_ERRORS = 0x40
+BOOT_STATUS = 0x44
 
 REGISTER_NAMES = {
     CTRL: "CTRL",
@@ -31,6 +37,12 @@ REGISTER_NAMES = {
     SELF_META: "SELF_META",
     SELF_MAX_ERR: "SELF_MAX_ERR",
     SELF_LAST: "SELF_LAST",
+    CHIP_ID: "CHIP_ID",
+    VERSION: "VERSION",
+    CAPABILITIES: "CAPABILITIES",
+    SCRATCH: "SCRATCH",
+    UART_ERRORS: "UART_ERRORS",
+    BOOT_STATUS: "BOOT_STATUS",
 }
 
 
@@ -101,3 +113,20 @@ WINDOW_SELECTION = {
     "1s": 2,
     "20s": 3,
 }
+
+
+@dataclass(frozen=True)
+class UartErrors:
+    checksum: int
+    timeout: int
+    unknown_command: int
+    reserved: int
+
+    @classmethod
+    def from_word(cls, word: int) -> "UartErrors":
+        return cls(
+            checksum=word & 0xFF,
+            timeout=(word >> 8) & 0xFF,
+            unknown_command=(word >> 16) & 0xFF,
+            reserved=(word >> 24) & 0xFF,
+        )

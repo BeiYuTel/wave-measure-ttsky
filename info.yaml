@@ -34,7 +34,7 @@ pinout:
   uo[2]: "SELF_BUSY"
   uo[3]: "SELF_PASS"
   uo[4]: "SELF_FAIL"
-  uo[5]: "Unused, driven low"
+  uo[5]: "Alive heartbeat, approximately clock_hz / 65536"
   uo[6]: "Measurement or self-test completion level"
   uo[7]: "Unused, driven low"
 

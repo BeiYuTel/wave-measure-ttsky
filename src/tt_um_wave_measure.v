@@ -11,6 +11,10 @@ module tt_um_wave_measure #(
     input  wire       clk,
     input  wire       rst_n
 );
+    localparam [31:0] CHIP_ID_VALUE = 32'h574D0001;
+    localparam [31:0] VERSION_VALUE = 32'h00030000;
+    localparam [31:0] CAPABILITIES_VALUE = 32'h0000001F;
+
     // UART 与寄存器桥
     wire [7:0] rx_data;
     wire rx_valid;
@@ -20,6 +24,7 @@ module tt_um_wave_measure #(
     reg  [31:0] reg_rdata;
     wire [7:0] tx_data;
     wire tx_start, tx_busy, uart_tx_pin;
+    wire [31:0] uart_error_counts;
 
     uart_rx #(.FREF_HZ(FREF_HZ), .BAUD(115200)) u_uart_rx (
         .clk(clk), .rst_n(rst_n), .rx(uio_in[0]),
@@ -35,7 +40,8 @@ module tt_um_wave_measure #(
         .clk(clk), .rst_n(rst_n), .rx_data(rx_data), .rx_valid(rx_valid),
         .reg_addr(reg_addr), .reg_req(reg_req), .reg_write(reg_write),
         .reg_wdata(reg_wdata), .reg_rdata(reg_rdata),
-        .tx_data(tx_data), .tx_start(tx_start), .tx_busy(tx_busy)
+        .tx_data(tx_data), .tx_start(tx_start), .tx_busy(tx_busy),
+        .error_counts(uart_error_counts)
     );
 
     // 用户寄存器
@@ -44,7 +50,10 @@ module tt_um_wave_measure #(
     reg [31:0] ftw_reg;
     reg [15:0] duty_reg;
     reg [3:0] meas_cfg_reg;
+    reg [31:0] scratch_reg;
     reg user_meas_start, user_self_start, user_phase_clear;
+    reg [5:0] boot_delay;
+    reg [15:0] alive_counter;
 
     // 测量结果
     wire meas_busy, meas_valid;
@@ -103,6 +112,7 @@ module tt_um_wave_measure #(
             ftw_reg <= 32'h01000000;
             duty_reg <= 16'h8000;
             meas_cfg_reg <= 4'b0100;
+            scratch_reg <= 32'd0;
             user_meas_start <= 1'b0;
             user_self_start <= 1'b0;
             user_phase_clear <= 1'b0;
@@ -127,11 +137,25 @@ module tt_um_wave_measure #(
                         wave_mode_pwm <= reg_wdata[16];
                     end
                     8'h10: meas_cfg_reg <= reg_wdata[3:0];
+                    8'h3C: scratch_reg <= reg_wdata;
                     default: begin end
                 endcase
             end
         end
     end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            boot_delay <= 6'd0;
+            alive_counter <= 16'd0;
+        end else begin
+            alive_counter <= alive_counter + 16'd1;
+            if (!(&boot_delay))
+                boot_delay <= boot_delay + 6'd1;
+        end
+    end
+
+    wire boot_done = &boot_delay;
 
     always @* begin
         case (reg_addr)
@@ -149,6 +173,13 @@ module tt_um_wave_measure #(
             8'h24: reg_rdata = {23'd0, self_done, self_reason, self_index};
             8'h28: reg_rdata = self_max_error;
             8'h2C: reg_rdata = self_last_total;
+            8'h30: reg_rdata = CHIP_ID_VALUE;
+            8'h34: reg_rdata = VERSION_VALUE;
+            8'h38: reg_rdata = CAPABILITIES_VALUE;
+            8'h3C: reg_rdata = scratch_reg;
+            8'h40: reg_rdata = uart_error_counts;
+            8'h44: reg_rdata = {alive_counter, 14'd0,
+                                boot_done, alive_counter[15]};
             default: reg_rdata = 32'd0;
         endcase
     end
@@ -158,7 +189,7 @@ module tt_um_wave_measure #(
     assign uo_out[2] = self_busy;
     assign uo_out[3] = self_pass;
     assign uo_out[4] = self_fail;
-    assign uo_out[5] = 1'b0;
+    assign uo_out[5] = alive_counter[15];
     assign uo_out[6] = meas_valid | self_done;
     assign uo_out[7] = 1'b0;
 

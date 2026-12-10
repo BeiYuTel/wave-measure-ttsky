@@ -20,7 +20,7 @@ The implementation already has limited area and hold headroom. v0.3 therefore pr
 1. Read-only CHIP_ID, VERSION and CAPABILITIES registers.
 2. Read/write SCRATCH register.
 3. UART checksum/partial-frame/unknown-command error counters.
-4. An externally visible alive/POST status.
+4. An externally visible heartbeat and boot-complete status. A functional power-on self-test is deferred until board bring-up requirements are established.
 5. No changes to existing 0x00-0x2C register meanings.
 
 These features provide a deterministic board bring-up path without changing the waveform or measurement algorithms.
