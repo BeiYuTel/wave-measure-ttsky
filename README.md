@@ -36,11 +36,23 @@ python -m cocotb_tools.check_results results.xml
 
 The `test` workflow runs both RTL suites. The `gds` workflow builds GDS and runs Tiny Tapeout Precheck, viewer generation, and gate-level simulation. Signoff must be evaluated from the current revision's metrics, STA/DRV, DRC, antenna, LVS, Precheck, and RTL/gate-level XML—not from the Actions badge alone.
 
+## Host tooling and post-tapeout usability
+
+The `host/` directory contains a Python protocol library and CLI for the UART register interface. It supports register read/write, waveform configuration, one-shot measurement and self-test against the v0.2 hardware map. The offline protocol tests do not require a chip or serial adapter:
+
+```sh
+python -m unittest discover -s host/tests -v
+```
+
+The v0.3 workstream is documented in [`docs/v0.3/README.md`](docs/v0.3/README.md). It defines a requirement-traceability matrix, risk register and physical bring-up plan. The signed-off v0.2 baseline remains frozen; host and documentation work can proceed without invalidating its evidence.
+
 ## Repository layout
 
 - `src/`: synthesizable Verilog and timing constraints;
 - `test/`: main RTL/gate-level cocotb regression and reference model;
 - `test/selftest_unit/`: directed self-test maximum-error regression;
+- `host/`: Python UART protocol library, CLI and offline tests;
+- `docs/v0.3/`: usability requirements, traceability, risks and bring-up plan;
 - `backend_steps/`: detailed-routing DRV closure steps;
 - `docs/`: user-facing design documentation;
 - `.github/workflows/`: reproducible cloud flows.

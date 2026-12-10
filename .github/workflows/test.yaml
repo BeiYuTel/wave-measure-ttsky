@@ -56,3 +56,22 @@ jobs:
             test/results.xml
             test/selftest_unit/results.xml
             test/output/*
+
+  host-tool:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Check Python sources
+        run: python -m compileall -q host
+
+      - name: Run host protocol tests
+        run: python -m unittest discover -s host/tests -v

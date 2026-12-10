@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wave-measure-host"
+version = "0.1.0"
+description = "Host library and CLI for the wave-measure Tiny Tapeout module"
+requires-python = ">=3.11"
+dependencies = ["pyserial>=3.5,<4"]
+
+[project.scripts]
+wave-measure = "wave_measure.cli:main"
+
+[tool.setuptools]
+packages = ["wave_measure"]
