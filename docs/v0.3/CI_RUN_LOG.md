@@ -76,3 +76,12 @@ No signoff threshold was changed.
 - Next single-variable experiment: tighten the PnR process constraint
   `MAX_TRANSITION_CONSTRAINT` from 0.50 ns to 0.45 ns. The formal signoff limit
   remains 0.75 ns.
+
+## Run 48524880201 - slew closed, one fanout remained
+
+- Branch commit: `c9c44f58450890026952ad0923cec674ef7f5d9a`
+- The 0.45 ns process constraint removed all final max-slew and max-cap
+  violations at every signoff corner.
+- Final signoff still reported one max-fanout violation in every corner.
+- Next single-variable experiment: in the routed-parasitics repair pass only,
+  tighten max fanout from the formal value 10 to 9. Formal signoff remains 10.
