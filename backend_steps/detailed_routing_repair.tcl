@@ -63,7 +63,7 @@ if {![regexp -line {^set_max_fanout\s+([0-9.]+)\s+\[current_design\]} \
         $signoff_sdc_text -> signoff_max_fanout]} {
     error "Cannot read signoff max_fanout from $signoff_sdc_path"
 }
-set repair_max_fanout [expr {$signoff_max_fanout - 1.0}]
+set repair_max_fanout [expr {$signoff_max_fanout - 0.5}]
 puts "DRV_DETAILED_REPAIR_FANOUT=$repair_max_fanout SIGNOFF_FANOUT=$signoff_max_fanout PNR_OVERCONSTRAINT=$::env(MAX_FANOUT_CONSTRAINT)"
 set_max_fanout $repair_max_fanout [current_design]
 repair_design -verbose -max_wire_length 0 -slew_margin 20 -cap_margin 20

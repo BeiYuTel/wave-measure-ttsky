@@ -85,3 +85,13 @@ No signoff threshold was changed.
 - Final signoff still reported one max-fanout violation in every corner.
 - Next single-variable experiment: in the routed-parasitics repair pass only,
   tighten max fanout from the formal value 10 to 9. Formal signoff remains 10.
+
+## Run 48528828632 - fanout closed, one slow-corner slew remained
+
+- Branch commit: `b4576985a4ae173f36becbd39c2bcde2caef9047`
+- Detailed-parasitic fanout target 9 removed all final fanout violations.
+- Final signoff retained one max-slew violation only at
+  `max_ss_100C_1v60`.
+- Together with the previous run, the accepted region lies between repair
+  fanout 9 and 10. Final boundary experiment: use 9.5, still stricter than the
+  formal signoff limit 10.
