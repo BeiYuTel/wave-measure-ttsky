@@ -126,17 +126,19 @@ def run(args: argparse.Namespace) -> int:
 
         if args.command == "info":
             identity = device.read_identity()
-            output_json(
-                {
-                    "chip_id": f"{identity.chip_id:#010x}",
-                    "version": f"{identity.version:#010x}",
-                    "capabilities": f"{identity.capabilities:#010x}",
-                    "boot_status": f"{identity.boot_status:#010x}",
-                    "boot_done": identity.boot_done,
-                    "alive_level": identity.alive_level,
-                    "uart_errors": dataclasses.asdict(device.read_uart_errors()),
-                }
-            )
+            payload = {
+                "chip_id": f"{identity.chip_id:#010x}",
+                "version": f"{identity.version:#010x}",
+                "capabilities": f"{identity.capabilities:#010x}",
+                "boot_status": f"{identity.boot_status:#010x}",
+                "boot_done": identity.boot_done,
+                "alive_level": identity.alive_level,
+            }
+            if identity.capabilities & (1 << 2):
+                payload["uart_errors"] = dataclasses.asdict(device.read_uart_errors())
+            else:
+                payload["uart_errors"] = "not supported by this hardware revision"
+            output_json(payload)
         elif args.command == "status":
             output_json(dataclasses.asdict(device.read_status()))
         elif args.command == "dump":

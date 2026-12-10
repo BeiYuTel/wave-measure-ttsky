@@ -40,7 +40,7 @@ wave-measure --port /dev/ttyUSB0 measure --periods 10 --window 100ms
 wave-measure --port /dev/ttyUSB0 selftest
 ```
 
-`info` reads CHIP_ID, VERSION, CAPABILITIES, BOOT_STATUS and UART error counters added in the v0.3 Stage A branch. Against a v0.2 chip these addresses return zero; use `status` and the original 0x00-0x2C registers for the older hardware.
+`info` reads CHIP_ID, VERSION, CAPABILITIES and BOOT_STATUS added in the v0.3 Stage A branch. It reports UART error counters only when capability bit 2 is set; the first Stage A silicon candidate defers that feature. Against a v0.2 chip the new addresses return zero; use `status` and the original 0x00-0x2C registers for older hardware.
 
 `--fref` defaults to 50,000,000 Hz and must match the clock used by the chip.
 

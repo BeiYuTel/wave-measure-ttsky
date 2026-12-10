@@ -39,7 +39,7 @@ This workstream does not change the signed-off hardware.
 Candidate features, subject to area and timing closure:
 
 - chip ID, version and capability registers;
-- scratch register and UART error counters;
+- scratch register;
 - heartbeat or alive indication;
 - continuous measurement and atomic result snapshot;
 - accumulated high/low counts over the configured number of periods;
@@ -97,6 +97,6 @@ Candidate features, subject to area and timing closure:
 - [ ] Close Stage A GDS, precheck and gate-level signoff.
 - [ ] Execute the complete v0.3 signoff flow.
 
-The current scope proposal is in [`SCOPE_DECISION.md`](SCOPE_DECISION.md). Stage A focuses on identity, scratch, UART error observability and alive/POST; Stage B adds coherent continuous measurement only if the resource budget remains acceptable.
+The current scope proposal is in [`SCOPE_DECISION.md`](SCOPE_DECISION.md). Stage A focuses on identity, scratch and boot/alive diagnostics; UART error counters and coherent continuous measurement are deferred until the resource budget remains acceptable.
 
 The proposed backward-compatible register extensions are in [`REGISTER_MAP_PROPOSAL.md`](REGISTER_MAP_PROPOSAL.md). They are planning material only and have not changed the signed-off RTL.

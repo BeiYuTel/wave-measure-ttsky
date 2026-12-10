@@ -48,3 +48,18 @@ mixed with a later successful run.
   0.60 was too low for the available free area.
 - Next single-variable experiment: set `PL_TARGET_DENSITY_PCT` from 60 to 70.
   No RTL or signoff constraint changes.
+
+## Run 48517021156 - failed at the same net after density increase
+
+- Branch commit: `5dc00015d8e1f7b876099feae769092de84a3c04`
+- RTL, directed and host tool tests passed.
+- `PL_TARGET_DENSITY_PCT=70` still produced
+  `[GRT-0183] Net net639: heap underflow`.
+- Density was therefore not the deciding cause.
+
+### Re-scope decision
+
+The first Stage A bundle exceeded the practical 2x2 routing margin. UART error
+counters were removed from the first accepted hardware revision and moved back
+to the deferred backlog. Identity, scratch, boot status and heartbeat remain.
+No signoff threshold was changed.

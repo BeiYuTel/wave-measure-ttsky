@@ -7,7 +7,6 @@ This is **not** an analog DDS, oscilloscope, or arbitrary-waveform generator. Th
 ## Features
 
 - chip ID, version, capability, scratch and boot-status registers;
-- saturating UART checksum, partial-frame and unknown-command counters;
 - a heartbeat output for basic clock/sequential-logic bring-up;
 - 32-bit phase-accumulator square/PWM generator;
 - 16-bit PWM duty control;

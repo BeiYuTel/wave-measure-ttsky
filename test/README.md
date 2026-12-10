@@ -13,8 +13,8 @@ The 14 tests cover:
 5. no-edge timeout;
 6. nominal four-point self-test with `SELF_MAX_ERR == 0`;
 7. no response to a bad UART checksum and checksum error counting;
-8. no response to an unknown command and command error counting;
-9. resynchronization and timeout counting after an interrupted UART frame;
+8. no response to an unknown command and recovery of the next legal request;
+9. resynchronization after an interrupted UART frame;
 10. heartbeat output and boot status;
 11. 1/10/100/1000-period selection;
 12. measurement restart after timeout;

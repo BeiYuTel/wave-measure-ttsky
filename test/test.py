@@ -96,7 +96,8 @@ async def test_uart_registers(dut):
     uart = Uart(dut)
     assert await uart.read(0x30) == 0x574D0001
     assert await uart.read(0x34) == 0x00030000
-    assert await uart.read(0x38) == 0x0000001F
+    assert await uart.read(0x38) == 0x0000001B
+    assert await uart.read(0x40) == 0
     await uart.write(0x08, 0x00123456)
     assert await uart.read(0x08) == 0x00123456
     await uart.write(0x0C, 0x00014000)
@@ -210,7 +211,6 @@ async def test_uart_bad_checksum_has_no_response(dut):
     cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
-    errors_before = await uart.read(0x40)
     before = await uart.read(0x08)
     frame = bytearray(request_frame(0, 0x08, 0))
     frame[-1] ^= 0x01
@@ -220,24 +220,20 @@ async def test_uart_bad_checksum_has_no_response(dut):
         await RisingEdge(dut.clk)
         assert int(dut.uio_out[1].value) == 1, "校验错误帧触发了 UART 响应"
     assert await uart.read(0x08) == before
-    errors_after = await uart.read(0x40)
-    assert ((errors_after - errors_before) & 0xFF) == 1
 
 
 @cocotb.test()
-async def test_uart_unknown_command_is_counted(dut):
-    """校验正确但命令非法的帧不得响应，并计入未知命令计数。"""
+async def test_uart_unknown_command_has_no_response(dut):
+    """校验正确但命令非法的帧不得响应，后续合法请求仍正常。"""
     cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
-    errors_before = await uart.read(0x40)
     for b in request_frame(0x02, 0x30, 0):
         await uart.send_byte(b)
     for _ in range(3000):
         await RisingEdge(dut.clk)
         assert int(dut.uio_out[1].value) == 1, "未知命令触发了 UART 响应"
-    errors_after = await uart.read(0x40)
-    assert ((errors_after - errors_before) & 0xFF0000) == 0x010000
+    assert await uart.read(0x30) == 0x574D0001
 
 
 @cocotb.test()
@@ -246,14 +242,11 @@ async def test_uart_interrupted_frame_resynchronizes(dut):
     cocotb.start_soon(Clock(dut.clk, 20, "ns").start())
     await reset(dut)
     uart = Uart(dut)
-    errors_before = await uart.read(0x40)
     for b in request_frame(1, 0x08, 0x00123456)[:4]:
         await uart.send_byte(b)
     await ClockCycles(dut.clk, 25_000)
     await uart.write(0x08, 0x00654321)
     assert await uart.read(0x08) == 0x00654321
-    errors_after = await uart.read(0x40)
-    assert ((errors_after - errors_before) & 0xFF00) == 0x0100
 
 
 @cocotb.test()

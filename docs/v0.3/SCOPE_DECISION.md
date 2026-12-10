@@ -19,11 +19,15 @@ The implementation already has limited area and hold headroom. v0.3 therefore pr
 
 1. Read-only CHIP_ID, VERSION and CAPABILITIES registers.
 2. Read/write SCRATCH register.
-3. UART checksum/partial-frame/unknown-command error counters.
-4. An externally visible heartbeat and boot-complete status. A functional power-on self-test is deferred until board bring-up requirements are established.
-5. No changes to existing 0x00-0x2C register meanings.
+3. An externally visible heartbeat and boot-complete status. A functional power-on self-test is deferred until board bring-up requirements are established.
+4. No changes to existing 0x00-0x2C register meanings.
 
 These features provide a deterministic board bring-up path without changing the waveform or measurement algorithms.
+
+UART checksum/partial-frame/unknown-command counters are deferred after three
+v0.3 routing experiments showed that adding the Stage A feature bundle exceeded
+the available congestion margin. They remain planned but are not part of the
+first accepted Stage A hardware revision.
 
 ### Stage B: measurement consistency
 

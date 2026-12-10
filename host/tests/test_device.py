@@ -85,14 +85,14 @@ class DeviceTests(unittest.TestCase):
             {
                 CHIP_ID: 0x574D0001,
                 VERSION: 0x00030000,
-                CAPABILITIES: 0x0000001F,
+                CAPABILITIES: 0x0000001B,
                 BOOT_STATUS: 0x12340003,
             }
         )
         identity = self.device.read_identity()
         self.assertEqual(identity.chip_id, 0x574D0001)
         self.assertEqual(identity.version, 0x00030000)
-        self.assertEqual(identity.capabilities, 0x0000001F)
+        self.assertEqual(identity.capabilities, 0x0000001B)
         self.assertTrue(identity.boot_done)
         self.assertTrue(self.device.scratch_test(0xA5C35A3C))
         self.assertEqual(self.device.read_register(SCRATCH), 0xA5C35A3C)

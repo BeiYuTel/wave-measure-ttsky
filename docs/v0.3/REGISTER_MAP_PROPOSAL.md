@@ -2,6 +2,10 @@
 
 Status: proposed, not implemented
 
+Stage A implemented subset: CHIP_ID, VERSION, CAPABILITIES, SCRATCH and
+BOOT_STATUS. UART_ERRORS and all Stage B measurement extensions remain future
+work.
+
 ## Compatibility rule
 
 Addresses 0x00-0x2C and their existing meanings remain unchanged. New host software must read CHIP_ID and CAPABILITIES before assuming that any extension below exists.
