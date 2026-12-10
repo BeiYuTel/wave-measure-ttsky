@@ -106,3 +106,16 @@ No signoff threshold was changed.
   removing the long `reg_addr -> UART response_data` combinational path. UART
   byte timing leaves the address stable for many clocks, so this does not
   change the external protocol.
+
+## Run 48571591834 - read pipeline caused a new topology error
+
+- Branch commit: `d2e8f6189100fff0021e37d2fc982d2df3fefd41`
+- RTL and directed tests passed.
+- The pipeline produced `RSZ-0073 fanout647/X not found in global routes`
+  followed by
+  `ODB-1200 Load pin '_3473_/D_N' is not connected to net 'net654'`.
+- The pipeline was reverted. It is not an acceptable topology fix for this
+  backend.
+- The final-DRT step now contains diagnostic-only OpenSTA reporting wrapped in
+  `catch`, using final routed parasitics when available. The next run is for
+  object identification, not for claiming signoff.

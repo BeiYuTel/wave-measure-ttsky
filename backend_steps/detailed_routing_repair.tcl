@@ -98,4 +98,28 @@ write_guide "$::env(STEP_DIR)/after_grt.guide"
 
 setup_drt
 run_drt_pass final_route
+
+# Diagnostic-only DRV reports after final detailed routing.  The pinned
+# OpenSTA version determines which report options are accepted, so failures
+# here are exported to the log without hiding the normal signoff checkers.
+if {[catch {
+    set final_spef "$::env(STEP_DIR)/final_route.max.spef"
+    set rcx_rules "$::env(PDK_ROOT)/$::env(PDK)/libs.tech/openlane/rules.openrcx.$::env(PDK).max.calibre"
+    extract_parasitics -ext_model_file $rcx_rules -lef_res
+    write_spef $final_spef
+    read_spef $final_spef
+} diagnostic_error]} {
+    puts "DRV_DIAG_PARASITICS_ERROR=$diagnostic_error"
+} else {
+    foreach diag_command [list \
+        {report_check_types -max_slew -max_fanout -violators} \
+        {report_constraint -all_violators -verbose}] {
+        puts "DRV_DIAG_COMMAND=$diag_command"
+        if {[catch {eval $diag_command} report_error]} {
+            puts "DRV_DIAG_REPORT_ERROR=$report_error"
+        } else {
+            puts "DRV_DIAG_REPORT_COMPLETE=$diag_command"
+        }
+    }
+}
 write_views
