@@ -22,6 +22,7 @@ module tt_um_wave_measure #(
     wire reg_req, reg_write;
     wire [31:0] reg_wdata;
     reg  [31:0] reg_rdata;
+    reg  [31:0] reg_rdata_next;
     wire [7:0] tx_data;
     wire tx_start, tx_busy, uart_tx_pin;
 
@@ -157,29 +158,38 @@ module tt_um_wave_measure #(
 
     always @* begin
         case (reg_addr)
-            8'h00: reg_rdata = {31'd0, wave_enable};
-            8'h04: reg_rdata = {21'd0, self_fail, self_pass, self_busy,
-                                1'b0, meas_error, 1'b0, meas_valid,
-                                meas_busy, wave_enable};
-            8'h08: reg_rdata = ftw_reg;
-            8'h0C: reg_rdata = {15'd0, wave_mode_pwm, duty_reg};
-            8'h10: reg_rdata = {28'd0, meas_cfg_reg};
-            8'h14: reg_rdata = meas_total;
-            8'h18: reg_rdata = meas_high;
-            8'h1C: reg_rdata = meas_low;
-            8'h20: reg_rdata = {14'd0, meas_low_valid, meas_high_valid, meas_periods};
-            8'h24: reg_rdata = {23'd0, self_done, self_reason, self_index};
-            8'h28: reg_rdata = self_max_error;
-            8'h2C: reg_rdata = self_last_total;
-            8'h30: reg_rdata = CHIP_ID_VALUE;
-            8'h34: reg_rdata = VERSION_VALUE;
-            8'h38: reg_rdata = CAPABILITIES_VALUE;
-            8'h3C: reg_rdata = scratch_reg;
-            8'h40: reg_rdata = 32'd0;
-            8'h44: reg_rdata = {alive_counter, 14'd0,
-                                boot_done, alive_counter[15]};
-            default: reg_rdata = 32'd0;
+            8'h00: reg_rdata_next = {31'd0, wave_enable};
+            8'h04: reg_rdata_next = {21'd0, self_fail, self_pass, self_busy,
+                                     1'b0, meas_error, 1'b0, meas_valid,
+                                     meas_busy, wave_enable};
+            8'h08: reg_rdata_next = ftw_reg;
+            8'h0C: reg_rdata_next = {15'd0, wave_mode_pwm, duty_reg};
+            8'h10: reg_rdata_next = {28'd0, meas_cfg_reg};
+            8'h14: reg_rdata_next = meas_total;
+            8'h18: reg_rdata_next = meas_high;
+            8'h1C: reg_rdata_next = meas_low;
+            8'h20: reg_rdata_next = {14'd0, meas_low_valid,
+                                     meas_high_valid, meas_periods};
+            8'h24: reg_rdata_next = {23'd0, self_done,
+                                     self_reason, self_index};
+            8'h28: reg_rdata_next = self_max_error;
+            8'h2C: reg_rdata_next = self_last_total;
+            8'h30: reg_rdata_next = CHIP_ID_VALUE;
+            8'h34: reg_rdata_next = VERSION_VALUE;
+            8'h38: reg_rdata_next = CAPABILITIES_VALUE;
+            8'h3C: reg_rdata_next = scratch_reg;
+            8'h40: reg_rdata_next = 32'd0;
+            8'h44: reg_rdata_next = {alive_counter, 14'd0,
+                                     boot_done, alive_counter[15]};
+            default: reg_rdata_next = 32'd0;
         endcase
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            reg_rdata <= 32'd0;
+        else
+            reg_rdata <= reg_rdata_next;
     end
 
     assign uo_out[0] = wave;

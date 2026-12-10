@@ -95,3 +95,14 @@ No signoff threshold was changed.
 - Together with the previous run, the accepted region lies between repair
   fanout 9 and 10. Final boundary experiment: use 9.5, still stricter than the
   formal signoff limit 10.
+
+## Run 48533178597 - 9.5 still left one slow-corner slew
+
+- Branch commit: `bf5d27e041456b5e7002a96ccd2fdce5879902a4`
+- Repair fanout 9.5 cleared all fanout violations but retained the same single
+  max-slew violation at `max_ss_100C_1v60`.
+- Numeric fanout search is now closed. The next experiment is structural:
+  pipeline the register-read multiplexer into a 32-bit read-data register,
+  removing the long `reg_addr -> UART response_data` combinational path. UART
+  byte timing leaves the address stable for many clocks, so this does not
+  change the external protocol.
