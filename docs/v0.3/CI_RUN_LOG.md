@@ -119,3 +119,26 @@ No signoff threshold was changed.
 - The final-DRT step now contains diagnostic-only OpenSTA reporting wrapped in
   `catch`, using final routed parasitics when available. The next run is for
   object identification, not for claiming signoff.
+
+## Run 48600992843 - signoff-limit object report
+
+- Branch commit: `a26d809cbca0176f787812c84dc1f9c19d97bb46`
+- `report_check_types -max_slew -max_fanout -violators` worked.
+- `report_constraint` does not exist in this pinned OpenSTA build.
+- At formal limits `0.75 ns / 0.20 pF / fanout 10`, the slow corner reported
+  this transition chain:
+
+```text
+_4085_/B1       0.81 vs 0.75
+fanout142/A     0.81 vs 0.75
+fanout140/A     0.81 vs 0.75
+_3850_/Y        0.81 vs 0.75
+wire645/A       0.75 vs 0.75
+fanout99/A      0.75 vs 0.75
+load_slew646/X  0.75 vs 0.75
+```
+
+- Next experiment: collect the unique nets attached to these pins and run
+  `rsz::repair_net_cmd` only on those nets, followed by legalization, full GRT
+  and final DRT. This is a targeted experiment; the known pin names are valid
+  because RTL topology is unchanged from the diagnostic run.

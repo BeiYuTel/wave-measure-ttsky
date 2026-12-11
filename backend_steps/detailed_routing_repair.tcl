@@ -94,6 +94,32 @@ foreach load_pin $root_loads {
 source "$::env(SCRIPTS_DIR)/openroad/common/dpl.tcl"
 unset_dont_touch_objects
 global_route -congestion_iterations 50 -verbose -allow_congestion
+
+# Targeted repair from the final-routed DRV report.  These pins all belong to
+# the slow-corner transition chain measured in the previous identical-topology
+# experiment.  Missing names are reported instead of being silently ignored;
+# the final signoff still decides whether the repair is complete.
+estimate_parasitics -global_routing
+set drv_target_pins [list \
+    _4085_/B1 fanout142/A fanout140/A _3850_/Y \
+    wire645/A fanout99/A load_slew646/X]
+set drv_target_nets [dict create]
+foreach pin_name $drv_target_pins {
+    if {[catch {get_pins $pin_name} pin_obj] || [llength $pin_obj] != 1} {
+        puts "DRV_TARGET_PIN_MISSING=$pin_name"
+        continue
+    }
+    foreach net_obj [get_nets -of_objects $pin_obj] {
+        dict set drv_target_nets [get_full_name $net_obj] $net_obj
+    }
+}
+foreach net_name [dict keys $drv_target_nets] {
+    puts "DRV_TARGET_REPAIR=$net_name"
+    rsz::repair_net_cmd [dict get $drv_target_nets $net_name] 0 20 20
+}
+source "$::env(SCRIPTS_DIR)/openroad/common/dpl.tcl"
+unset_dont_touch_objects
+global_route -congestion_iterations 50 -verbose -allow_congestion
 write_guide "$::env(STEP_DIR)/after_grt.guide"
 
 setup_drt
