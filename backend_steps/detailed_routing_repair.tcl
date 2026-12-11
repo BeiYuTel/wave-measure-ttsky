@@ -102,7 +102,7 @@ global_route -congestion_iterations 50 -verbose -allow_congestion
 estimate_parasitics -global_routing
 set drv_target_pins [list \
     _4085_/B1 fanout142/A fanout140/A _3850_/Y \
-    wire645/A fanout99/A load_slew646/X]
+    wire645/A fanout99/A load_slew646/X _6640_/Q]
 set drv_target_nets [dict create]
 foreach pin_name $drv_target_pins {
     if {[catch {get_pins $pin_name} pin_obj] || [llength $pin_obj] != 1} {
